@@ -207,7 +207,52 @@ def _find_adapter_dir(adapters_dir: Path, adapter_id: str) -> Path | None:
     return None
 
 
-def _combine_padded_matrices(
+def _optional_numpy() -> Any:
+    """Return the `numpy` module when installed, else `None` (pure-Python fallback)."""
+    try:
+        return importlib.import_module("numpy")
+    except ImportError:
+        return None
+
+
+def _combine_padded_matrices_numpy(
+    np_mod: Any,
+    mats: Sequence[Matrix],
+    *,
+    mode: str,
+    ties_density: float,
+) -> Matrix:
+    """Vectorized equivalent of the pure-Python linear / unaligned-TIES combine."""
+    stack = np_mod.asarray(mats, dtype=np_mod.float64)
+    if mode == "peft_linear":
+        return cast(Matrix, stack.mean(axis=0).tolist())
+
+    trimmed = np_mod.empty_like(stack)
+    for idx in range(stack.shape[0]):
+        mat = stack[idx]
+        total = int(mat.size)
+        if ties_density >= 1.0 or total == 0:
+            cutoff = 0.0
+        else:
+            drop_count = int((1.0 - ties_density) * float(total))
+            drop_count = max(0, min(drop_count, total - 1))
+            cutoff = float(np_mod.partition(np_mod.abs(mat).ravel(), drop_count)[drop_count])
+        trimmed[idx] = np_mod.where(np_mod.abs(mat) >= cutoff, mat, 0.0)
+
+    elected = trimmed.sum(axis=0)
+    sign = np_mod.where(elected > 0.0, 1.0, -1.0)
+    kept_mask = (trimmed * sign) > 0.0
+    kept_count = kept_mask.sum(axis=0)
+    kept_sum = np_mod.where(kept_mask, trimmed, 0.0).sum(axis=0)
+    merged = np_mod.where(
+        (np_mod.abs(elected) > 1e-12) & (kept_count > 0),
+        kept_sum / np_mod.maximum(kept_count, 1),
+        0.0,
+    )
+    return cast(Matrix, merged.tolist())
+
+
+def combine_padded_matrices(
     mats: Sequence[Matrix],
     *,
     mode: str,
@@ -217,6 +262,9 @@ def _combine_padded_matrices(
     n = len(mats)
     rows = len(mats[0])
     cols = len(mats[0][0]) if rows > 0 else 0
+    np_mod = _optional_numpy()
+    if np_mod is not None and rows > 0 and cols > 0:
+        return _combine_padded_matrices_numpy(np_mod, mats, mode=mode, ties_density=ties_density)
     if mode == "peft_linear":
         inv_n = 1.0 / float(n)
         return [
@@ -298,8 +346,8 @@ def _export_unaligned_static_adapter(
             a_p, b_p = _pad_factor_pair(a_m, b_scaled, target_rank)
             padded_as.append(a_p)
             padded_bs.append(b_p)
-        merged_a = _combine_padded_matrices(padded_as, mode=mode, ties_density=ties_density)
-        merged_b = _combine_padded_matrices(padded_bs, mode=mode, ties_density=ties_density)
+        merged_a = combine_padded_matrices(padded_as, mode=mode, ties_density=ties_density)
+        merged_b = combine_padded_matrices(padded_bs, mode=mode, ties_density=ties_density)
         a_key = "lora_A.weight" if lname == "__root__" else f"{lname}.lora_A.weight"
         b_key = "lora_B.weight" if lname == "__root__" else f"{lname}.lora_B.weight"
         tensors_to_write[a_key] = (merged_a, "BF16")
@@ -1044,6 +1092,10 @@ def main(
     ] = "base,peft_static,knots_ties,triton_arrow_sgmv",
     resume: Annotated[bool, typer.Option("--resume/--no-resume")] = True,
     seed: Annotated[int, typer.Option("--seed")] = 42,
+    smoke_cap_inr: Annotated[
+        float | None,
+        typer.Option("--smoke-cap-inr", help="Override the smoke-mode INR cap (default: config)."),
+    ] = None,
 ) -> None:
     """Execute the controlled 4-arm evaluation & roofline study for Milestone 4."""
     try:
@@ -1058,6 +1110,7 @@ def main(
             arms=arms,
             resume=resume,
             seed=seed,
+            smoke_cap_inr=smoke_cap_inr,
         )
     except LoraspecError as exc:
         _CONSOLE.print(f"[bold red]Error ({exc.exit_code}):[/bold red] {exc}")

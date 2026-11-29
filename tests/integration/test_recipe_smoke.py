@@ -195,3 +195,21 @@ def test_export_social_assets_dry_run(tmp_path: Path) -> None:
     assert manifest_file.is_file()
     parsed = json.loads(manifest_file.read_text(encoding="utf-8"))
     assert parsed["token_count"] >= 20
+
+
+def test_static_merge_numpy_matches_pure_python(monkeypatch: pytest.MonkeyPatch) -> None:
+    pytest.importorskip("numpy")
+    import random
+
+    from recipes.molora_knots_benchmark import eval_4arm
+
+    rng = random.Random(7)
+    mats = [[[rng.uniform(-1.0, 1.0) for _ in range(9)] for _ in range(6)] for _ in range(4)]
+    for mode in ("peft_linear", "peft_ties"):
+        fast = eval_4arm.combine_padded_matrices(mats, mode=mode, ties_density=0.5)
+        monkeypatch.setattr(eval_4arm, "_optional_numpy", lambda: None)
+        slow = eval_4arm.combine_padded_matrices(mats, mode=mode, ties_density=0.5)
+        monkeypatch.undo()
+        for row_fast, row_slow in zip(fast, slow, strict=True):
+            for val_fast, val_slow in zip(row_fast, row_slow, strict=True):
+                assert abs(val_fast - val_slow) < 1e-9
