@@ -6,6 +6,7 @@ import importlib
 import importlib.util
 import json
 import os
+import re
 import threading
 from collections import deque
 from collections.abc import Sequence
@@ -29,6 +30,8 @@ TARGET_LINEAR_SUFFIXES: tuple[str, ...] = (
     "up_proj",
     "down_proj",
 )
+_LAYER_IDX_RE = re.compile(r"(?:^|\.)(?:layers|h|blocks|layer)\.?(\d+)(?:\.|$)")
+_TORCH_WRAPPER_CLASSES: dict[int, type[Any]] = {}
 
 
 class TelemetryRingBuffer:
@@ -189,6 +192,30 @@ class MoLoRALinearAdapter:
         self.ring_buffer = ring_buffer
         self.backend: DispatchBackend = backend
         self._token_cursor = 0
+        self._has_pending_context = False
+        self._pending_token_texts: Sequence[str] | None = None
+        self._pending_itl_ms: float = 0.0
+        self._pending_capture_override: bool | None = None
+
+    def set_decode_context(
+        self,
+        *,
+        token_texts: Sequence[str] | None = None,
+        itl_ms: float = 0.0,
+        capture: bool = True,
+    ) -> None:
+        """Supply generated token text, ITL timing, or prefill capture toggle for the next step."""
+        self._has_pending_context = True
+        self._pending_token_texts = token_texts
+        self._pending_itl_ms = float(itl_ms)
+        self._pending_capture_override = bool(capture)
+
+    def reset_cursor(self) -> None:
+        self._token_cursor = 0
+        self._has_pending_context = False
+        self._pending_token_texts = None
+        self._pending_itl_ms = 0.0
+        self._pending_capture_override = None
 
     def forward(
         self,
@@ -198,6 +225,25 @@ class MoLoRALinearAdapter:
         itl_ms: float = 0.0,
         backend: DispatchBackend | None = None,
     ) -> Any:
+        eff_token_texts = token_texts
+        eff_itl_ms = itl_ms
+        capture_override: bool | None = None
+        if self._has_pending_context:
+            if eff_token_texts is None:
+                eff_token_texts = self._pending_token_texts
+            if eff_itl_ms == 0.0:
+                eff_itl_ms = self._pending_itl_ms
+            capture_override = self._pending_capture_override
+            self._has_pending_context = False
+            self._pending_token_texts = None
+            self._pending_itl_ms = 0.0
+            self._pending_capture_override = None
+
+        should_capture = bool(
+            self.capture_probe
+            and self.ring_buffer is not None
+            and (capture_override if capture_override is not None else True)
+        )
         base_out = self.base_layer(x)
         resolved_backend = backend or self.backend
         out, batch = self.dispatcher.forward(
@@ -212,14 +258,13 @@ class MoLoRALinearAdapter:
             temperature=self.temperature,
             backend=resolved_backend,
             layer_name=self.layer_name,
-            include_telemetry=self.capture_probe,
+            include_telemetry=should_capture,
         )
-        if self.capture_probe and self.ring_buffer is not None and batch.num_tokens > 0:
-            texts = (
-                list(token_texts)
-                if token_texts is not None
-                else [f"<tok_{self._token_cursor + i}>" for i in range(batch.num_tokens)]
-            )
+        if should_capture and self.ring_buffer is not None and batch.num_tokens > 0:
+            if eff_token_texts is not None and len(eff_token_texts) == batch.num_tokens:
+                texts = list(eff_token_texts)
+            else:
+                texts = [f"<tok_{self._token_cursor + i}>" for i in range(batch.num_tokens)]
             capture_decode_step_telemetry(
                 self.ring_buffer,
                 step_start_index=self._token_cursor,
@@ -228,7 +273,7 @@ class MoLoRALinearAdapter:
                 expert_indices=batch.expert_indices,
                 routing_weights=batch.routing_weights,
                 router_entropy=batch.router_entropy,
-                itl_ms=itl_ms,
+                itl_ms=eff_itl_ms,
             )
             self._token_cursor += batch.num_tokens
         return out
@@ -244,22 +289,88 @@ class MoLoRALinearAdapter:
         return self.forward(x, token_texts=token_texts, itl_ms=itl_ms, backend=backend)
 
 
+def _strip_model_prefix(path: str) -> str:
+    cleaned = path.strip(".")
+    changed = True
+    while changed:
+        changed = False
+        for prefix in ("base_model.model.", "base_model.", "model."):
+            if cleaned.startswith(prefix):
+                cleaned = cleaned[len(prefix) :]
+                changed = True
+    return cleaned
+
+
+def _extract_layer_index(path: str) -> str | None:
+    match = _LAYER_IDX_RE.search(path)
+    return match.group(1) if match is not None else None
+
+
 def _match_bank_layer(full_attr_path: str, available_layers: Sequence[str]) -> str | None:
     if full_attr_path in available_layers:
         return full_attr_path
+
+    stripped_path = _strip_model_prefix(full_attr_path)
+    exact_stripped = [
+        cand for cand in available_layers if _strip_model_prefix(cand) == stripped_path
+    ]
+    if exact_stripped:
+        return sorted(exact_stripped)[0]
+
     suffix_matches = [
         cand
         for cand in available_layers
-        if cand == full_attr_path or cand.endswith(f".{full_attr_path}")
+        if cand.endswith(f".{stripped_path}") or _strip_model_prefix(cand).endswith(stripped_path)
     ]
     if suffix_matches:
         return sorted(suffix_matches)[0]
+
     short_leaf = full_attr_path.rsplit(".", maxsplit=1)[-1]
     if short_leaf in TARGET_LINEAR_SUFFIXES:
         leaf_matches = [cand for cand in available_layers if cand.endswith(f".{short_leaf}")]
+        src_layer_idx = _extract_layer_index(stripped_path)
+        if src_layer_idx is not None:
+            same_idx = [
+                cand
+                for cand in leaf_matches
+                if _extract_layer_index(_strip_model_prefix(cand)) == src_layer_idx
+            ]
+            if same_idx:
+                return sorted(same_idx)[0]
+            return None
         if leaf_matches:
-            return sorted(leaf_matches)[0]
+            no_idx = [
+                cand
+                for cand in leaf_matches
+                if _extract_layer_index(_strip_model_prefix(cand)) is None
+            ]
+            if no_idx:
+                return sorted(no_idx)[0]
     return None
+
+
+def _build_torch_molora_module(adapter: MoLoRALinearAdapter, torch_mod: Any) -> Any:
+    base_nn_cls = torch_mod.nn.Module
+    mod_id = id(base_nn_cls)
+    cls = _TORCH_WRAPPER_CLASSES.get(mod_id)
+    if cls is None:
+
+        def _init_fn(self: Any, inner: MoLoRALinearAdapter) -> None:
+            base_nn_cls.__init__(self)
+            self.molora_adapter = inner
+            if isinstance(inner.base_layer, base_nn_cls):
+                self.base_layer = inner.base_layer
+
+        def _forward_fn(self: Any, x: Any, *args: Any, **kwargs: Any) -> Any:
+            return self.molora_adapter.forward(x, *args, **kwargs)
+
+        cls = type(
+            "TorchMoLoRALinear",
+            (base_nn_cls,),
+            {"__init__": _init_fn, "forward": _forward_fn},
+        )
+        _TORCH_WRAPPER_CLASSES[mod_id] = cls
+    return cls(adapter)
 
 
 def wrap_model_with_molora(
@@ -278,7 +389,41 @@ def wrap_model_with_molora(
     buf = ring_buffer or TelemetryRingBuffer()
     wrapped: list[str] = []
     probe_set = set(probe_layers) if probe_layers is not None else None
-    use_tensors = optional_torch() is not None and device is not None
+    torch_mod = optional_torch()
+    use_tensors = torch_mod is not None and device is not None
+
+    def _wrap_child(child_mod: Any, child_path: str, matched_layer: str) -> Any:
+        capture_flag = (
+            (child_path in probe_set or matched_layer in probe_set)
+            if probe_set is not None
+            else len(wrapped) == 0
+        )
+        if use_tensors:
+            p_w, a_w, b_w, r_w, s_w = bank.layer_tensors(matched_layer, device=device, dtype=dtype)
+        else:
+            p_w = bank.prototypes[matched_layer]
+            a_w = bank.a_packed[matched_layer]
+            b_w = bank.b_packed[matched_layer]
+            r_w = bank.ranks[matched_layer]
+            s_w = bank.scalings[matched_layer]
+        adapter = MoLoRALinearAdapter(
+            child_mod,
+            adapter_ids=bank.adapter_ids,
+            prototypes=p_w,
+            a_weights=a_w,
+            b_weights=b_w,
+            ranks=r_w,
+            scalings=s_w,
+            top_k=top_k,
+            temperature=temperature,
+            layer_name=matched_layer,
+            capture_probe=capture_flag,
+            ring_buffer=buf,
+            backend=backend,
+        )
+        if torch_mod is not None and isinstance(child_mod, torch_mod.nn.Module):
+            return _build_torch_molora_module(adapter, torch_mod)
+        return adapter
 
     def _visit(module: Any, prefix: str) -> None:
         named_children = getattr(module, "named_children", None)
@@ -286,42 +431,16 @@ def wrap_model_with_molora(
             children = list(cast(Any, named_children()))
             for child_name, child_mod in children:
                 child_path = f"{prefix}.{child_name}" if prefix else str(child_name)
-                if child_name.endswith(TARGET_LINEAR_SUFFIXES) and not isinstance(
-                    child_mod, MoLoRALinearAdapter
+                if isinstance(child_mod, MoLoRALinearAdapter) or hasattr(
+                    child_mod, "molora_adapter"
                 ):
+                    continue
+                if child_name.endswith(TARGET_LINEAR_SUFFIXES):
                     matched_layer = _match_bank_layer(child_path, bank.layer_names)
                     if matched_layer is not None:
-                        capture_flag = (
-                            (child_path in probe_set or matched_layer in probe_set)
-                            if probe_set is not None
-                            else len(wrapped) == 0
+                        setattr(
+                            module, child_name, _wrap_child(child_mod, child_path, matched_layer)
                         )
-                        if use_tensors:
-                            p_w, a_w, b_w, r_w, s_w = bank.layer_tensors(
-                                matched_layer, device=device, dtype=dtype
-                            )
-                        else:
-                            p_w = bank.prototypes[matched_layer]
-                            a_w = bank.a_packed[matched_layer]
-                            b_w = bank.b_packed[matched_layer]
-                            r_w = bank.ranks[matched_layer]
-                            s_w = bank.scalings[matched_layer]
-                        wrapper = MoLoRALinearAdapter(
-                            child_mod,
-                            adapter_ids=bank.adapter_ids,
-                            prototypes=p_w,
-                            a_weights=a_w,
-                            b_weights=b_w,
-                            ranks=r_w,
-                            scalings=s_w,
-                            top_k=top_k,
-                            temperature=temperature,
-                            layer_name=matched_layer,
-                            capture_probe=capture_flag,
-                            ring_buffer=buf,
-                            backend=backend,
-                        )
-                        setattr(module, child_name, wrapper)
                         wrapped.append(child_path)
                         continue
                 _visit(child_mod, child_path)
@@ -331,43 +450,55 @@ def wrap_model_with_molora(
             mod_dict = cast(dict[str, Any], module)
             for key, child_obj in list(mod_dict.items()):
                 child_path = f"{prefix}.{key}" if prefix else key
+                if isinstance(child_obj, MoLoRALinearAdapter) or hasattr(
+                    child_obj, "molora_adapter"
+                ):
+                    continue
                 if callable(child_obj) and key.endswith(TARGET_LINEAR_SUFFIXES):
                     matched_layer = _match_bank_layer(child_path, bank.layer_names)
                     if matched_layer is not None:
-                        capture_flag = (
-                            (child_path in probe_set or matched_layer in probe_set)
-                            if probe_set is not None
-                            else len(wrapped) == 0
-                        )
-                        if use_tensors:
-                            p_w, a_w, b_w, r_w, s_w = bank.layer_tensors(
-                                matched_layer, device=device, dtype=dtype
-                            )
-                        else:
-                            p_w = bank.prototypes[matched_layer]
-                            a_w = bank.a_packed[matched_layer]
-                            b_w = bank.b_packed[matched_layer]
-                            r_w = bank.ranks[matched_layer]
-                            s_w = bank.scalings[matched_layer]
-                        mod_dict[key] = MoLoRALinearAdapter(
-                            child_obj,
-                            adapter_ids=bank.adapter_ids,
-                            prototypes=p_w,
-                            a_weights=a_w,
-                            b_weights=b_w,
-                            ranks=r_w,
-                            scalings=s_w,
-                            top_k=top_k,
-                            temperature=temperature,
-                            layer_name=matched_layer,
-                            capture_probe=capture_flag,
-                            ring_buffer=buf,
-                            backend=backend,
-                        )
+                        mod_dict[key] = _wrap_child(child_obj, child_path, matched_layer)
                         wrapped.append(child_path)
 
     _visit(model, "")
     return wrapped, buf
+
+
+def unwrap_model_molora(model: Any) -> int:
+    """Restore original `base_layer` modules wrapped by `wrap_model_with_molora` in-place."""
+    restored = 0
+
+    def _restore(module: Any) -> None:
+        nonlocal restored
+        named_children = getattr(module, "named_children", None)
+        if callable(named_children):
+            for child_name, child_mod in list(cast(Any, named_children())):
+                if isinstance(child_mod, MoLoRALinearAdapter):
+                    setattr(module, child_name, child_mod.base_layer)
+                    restored += 1
+                    continue
+                adapter = getattr(child_mod, "molora_adapter", None)
+                if isinstance(adapter, MoLoRALinearAdapter):
+                    setattr(module, child_name, adapter.base_layer)
+                    restored += 1
+                    continue
+                _restore(child_mod)
+            return
+
+        if isinstance(module, dict):
+            mod_dict = cast(dict[str, Any], module)
+            for key, child_obj in list(mod_dict.items()):
+                if isinstance(child_obj, MoLoRALinearAdapter):
+                    mod_dict[key] = child_obj.base_layer
+                    restored += 1
+                else:
+                    adapter = getattr(child_obj, "molora_adapter", None)
+                    if isinstance(adapter, MoLoRALinearAdapter):
+                        mod_dict[key] = adapter.base_layer
+                        restored += 1
+
+    _restore(model)
+    return restored
 
 
 @dataclass(frozen=True)

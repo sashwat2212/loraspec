@@ -18,6 +18,7 @@ from loraspec.serving.vllm_plugin import (
     get_registered_plugin_state,
     register,
     reset_plugin_state,
+    unwrap_model_molora,
     wrap_model_with_molora,
 )
 
@@ -37,5 +38,6 @@ __all__ = [
     "reset_plugin_state",
     "resolve_default_replay_dir",
     "stream_replay_frames",
+    "unwrap_model_molora",
     "wrap_model_with_molora",
 ]

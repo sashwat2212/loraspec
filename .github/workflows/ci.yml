@@ -64,7 +64,7 @@ jobs:
         run: |
           uv sync --frozen --extra spectral --extra studio
           uv run --no-sync loraspec doctor
-          uv run --no-sync pytest tests/integration/test_vllm_plugin.py tests/integration/test_gateway_replay.py -v
+          uv run --no-sync pytest tests/integration/test_vllm_plugin.py tests/integration/test_gateway_replay.py tests/integration/test_recipe_smoke.py -v
 
       - name: Set up Node.js 22
         uses: actions/setup-node@v4

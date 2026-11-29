@@ -19,6 +19,7 @@ from loraspec.serving.vllm_plugin import (
     get_registered_plugin_state,
     register,
     reset_plugin_state,
+    unwrap_model_molora,
     wrap_model_with_molora,
 )
 
@@ -179,3 +180,64 @@ def test_telemetry_ring_buffer_bounded_nonblocking_capture() -> None:
     drained = ring.drain(max_items=2)
     assert [f.token_text for f in drained] == ["tok2", "tok3"]
     assert len(ring) == 1
+
+
+def test_real_torch_nn_module_3d_sequence_and_unwrap(tmp_path: Path) -> None:
+    """Verify real torch.nn.Module wrapping on 3D (B, S, D), context hook, and unwrap."""
+    torch_mod: Any = pytest.importorskip("torch")
+    sql_dir = _write_domain_adapter(tmp_path / "sql-lora", domain_idx=0)
+    rust_dir = _write_domain_adapter(tmp_path / "rust-lora", domain_idx=1)
+    loaded = [load_peft_adapter(sql_dir), load_peft_adapter(rust_dir)]
+    bank = extract_arrow_prototypes(loaded)
+
+    class _MiniAttn(torch_mod.nn.Module):
+        def __init__(self) -> None:
+            torch_mod.nn.Module.__init__(self)
+            self.q_proj = torch_mod.nn.Linear(8, 8, bias=False)
+            self.k_proj = torch_mod.nn.Linear(8, 8, bias=False)
+
+        def forward(self, x: Any) -> Any:
+            return self.q_proj(x)
+
+    class _MiniModel(torch_mod.nn.Module):
+        def __init__(self) -> None:
+            torch_mod.nn.Module.__init__(self)
+            self.layers = torch_mod.nn.ModuleList([_MiniAttn(), _MiniAttn()])
+
+        def forward(self, x: Any) -> Any:
+            return self.layers[0](x)
+
+    model = _MiniModel()
+    orig_q0 = model.layers[0].q_proj
+    wrapped, ring = wrap_model_with_molora(
+        model,
+        bank,
+        top_k=2,
+        probe_layers=["layers.0.q_proj"],
+        device="cpu",
+        dtype="fp32",
+    )
+    # Only layer 0 q_proj should bind (layer 1 must NOT cross-bind to layer 0, k_proj has no weight)
+    assert wrapped == ["layers.0.q_proj"]
+    probe_adapter = model.layers[0].q_proj.molora_adapter
+
+    # Prefill step suppressed cleanly, then decode token captured with exact text & itl_ms
+    probe_adapter.set_decode_context(capture=False)
+    x_prefill = torch_mod.randn((2, 4, 8), dtype=torch_mod.float32)
+    y_prefill = model(x_prefill)
+    assert tuple(y_prefill.shape) == (2, 4, 8)
+    assert len(ring) == 0
+
+    probe_adapter.set_decode_context(token_texts=["SELECT"], itl_ms=7.5, capture=True)
+    x_decode = torch_mod.tensor([[[4.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]]])
+    y_decode = model(x_decode)
+    assert tuple(y_decode.shape) == (1, 1, 8)
+    frames = ring.snapshot()
+    assert len(frames) == 1
+    assert frames[0].token_text == "SELECT"
+    assert frames[0].top_k_adapters[0] == "sql-lora"
+    assert frames[0].itl_ms == 7.5
+
+    restored = unwrap_model_molora(model)
+    assert restored == 1
+    assert model.layers[0].q_proj is orig_q0
