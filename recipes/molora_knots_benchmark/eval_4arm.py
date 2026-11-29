@@ -815,6 +815,7 @@ async def async_run_4arm_ablation(
                         "itl_ms": itl_ms,
                         "purity": purity,
                         "entropy": round(mean_entropy, 4),
+                        "completion": text[:800],
                     }
                     completed_records[(arm_name, "single", sample.sample_id)] = rec
                     ckpt_fh.write(json.dumps(rec) + "\n")
@@ -911,6 +912,7 @@ async def async_run_4arm_ablation(
                         "itl_ms": itl_ms,
                         "purity": purity,
                         "entropy": round(mean_entropy, 4),
+                        "completion": text[:800],
                     }
                     completed_records[(arm_name, "compositional", comp.prompt_id)] = rec_c
                     ckpt_fh.write(json.dumps(rec_c) + "\n")
