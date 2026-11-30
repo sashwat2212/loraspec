@@ -1,0 +1,10 @@
+{
+  "replay_id": "rust_sql_json_etl",
+  "token_count": 20,
+  "hardware_profile": "e2e_l4_24gb",
+  "dry_run": true,
+  "target_fps": 60,
+  "output_path": "assets/social/molora_arena_60fps.mp4",
+  "recorded": false,
+  "codec": "dry_run_manifest_only"
+}
