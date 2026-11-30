@@ -6,26 +6,24 @@
 
 ---
 
-## Current Status: Stage 6 Milestone 1 (`M1` — `v0.1.0`, `$0` CPU Release)
+## Current Status: Stage 6 Complete (`M1–M4` — `v0.4.0`, Verified on `NVIDIA A30`)
 
-This repository contains the complete **`SPEC-GATE`** 8-stage SDLC specification corpus (`docs/`) and the verified **Stage 5 + Milestone 1 (`M1`)** CPU-native engineering suite:
+This repository contains the complete **`SPEC-GATE`** SDLC specification corpus (`docs/`) and the verified **Stage 5 + Milestones `M1–M4` (`v0.4.0`)** CPU, Triton CUDA, and React 19 Studio suite:
 
 - **Bounds-Safe `.safetensors` & PEFT Inspector (`src/loraspec/inspect/`)**: Zero-`pickle` binary header + IEEE-754 `F32`/`F16`/`BF16` tensor reader with `adapter_config.json` validation and `lora_A`/`lora_B` pairing.
-- **Factorized Rank-$r$ QR+SVD & Grassmann Subspace Math (`src/loraspec/core/`)**: Computes singular spectra, effective stable rank $r_{\text{eff}} = \|\Delta W\|_F^2 / \|\Delta W\|_2^2$, spectral norm spikes, and pairwise **Grassmann principal angles**, **chordal similarity**, **geodesic distance**, and **directional sign conflicts** without materializing $O(d_{\text{out}} d_{\text{in}})$ matrices—supporting both pure-Python offline CPU execution and optional `[spectral]` NumPy BLAS/LAPACK fast paths (`atol <= 1e-9`).
-- **Scalable Factorized `KnOTS` Joint-SVD Alignment Merger (`src/loraspec/knots/`, `loraspec merge`)**: Conditioned thin-QR + compressed $R_{\text{sum}} \times R_{\text{sum}}$ core-SVD alignment across heterogeneous ranks ($r_m \in \{4..128\}$) and `union`/`intersection` layer policies, supporting `knots_ties`, `knots_dare_ties`, `knots_linear`, factorized **`GenKnowSub`** subtraction (`--gks-adapter`), trace-identity Frobenius RMSE, `RULE-KNOTS-001` energy retention checks, and PEFT export (`adapter_model.safetensors`, `adapter_config.json`, `knots_merge_manifest.json`).
-- **Zero-CDN Offline HTML Certification Card (`--html`) & OASIS SARIF 2.1.0**: Renders self-contained `< 250 KB`, XSS-escaped (`autoescape=True`) HTML Certification Cards with inline SVG Grade/`MergeRiskScore` gauges, Grassmann chordal heatmaps, per-layer $r_{\text{eff}}/r$ rank bars, `KnOTSMergeSummary`, and `RunManifest` SHA-256 verification strips alongside repo-relative SARIF 2.1.0.
-- **Planted Subspace Fault Corpus (`benchmarks/planted_collisions/`)**: Synthetic benchmark covering 7 planted fault classes (`RULE-CONF-001/003`, `RULE-SPEC-001..004`) and 3 orthogonal/`KnOTS` controls verifying **`100%` recall (`7/7`)** and **`0.0%` false-alarm rate (`0/3`)**.
-- **`$0` CPU GitHub Marketplace Action (`action.yml`)**: Drop-in CI gate emitting live PR SARIF Code Scanning annotations and uploading HTML Certification artifacts in `< 20s` on `ubuntu-latest`.
-
-Upcoming Stage 6 Milestones **M2–M4** deliver the `@triton.jit` Top-$k$ `Arrow-SGMV` kernel (`bench`), the `vLLM V1` plugin + FastAPI/React 19 Studio (`serve`, `replay`, `DEMO_REPLAY=true`), and the controlled 4-arm L4/A100 empirical benchmark.
+- **Factorized Rank-$r$ QR+SVD & Grassmann Subspace Math (`src/loraspec/core/`)**: Computes singular spectra, effective stable rank $r_{\text{eff}} = \|\Delta W\|_F^2 / \|\Delta W\|_2^2$, spectral norm spikes, and pairwise **Grassmann principal angles**, **chordal similarity**, **geodesic distance**, and **directional sign conflicts** without materializing $O(d_{\text{out}} d_{\text{in}})$ matrices (`atol <= 1e-9`).
+- **Scalable Factorized `KnOTS` Joint-SVD Alignment Merger (`src/loraspec/knots/`, `loraspec merge`)**: Conditioned thin-QR + compressed $R_{\text{sum}} \times R_{\text{sum}}$ core-SVD alignment across heterogeneous ranks ($r_m \in \{4..128\}$), supporting `knots_ties`, `knots_dare_ties`, `knots_linear`, factorized **`GenKnowSub`** subtraction (`--gks-adapter`), and PEFT export (`78.25%` sign-conflict reduction & `82.79%` energy retention on 5 `Qwen2.5-3B` experts).
+- **Per-Token Top-$k$ `Arrow` Router & `@triton.jit` `Arrow-SGMV` (`src/loraspec/kernels/`, `loraspec bench`)**: Zero-shot unit singular routing prototypes + fused two-stage ragged-rank Triton kernels verified on live `NVIDIA A30` (`2.00x–2.76x` speedup & `71.5%–76.8%` scratchpad VRAM savings vs `peft` eager Arrow; **`100.0%` single-domain `pass@1`** vs `80.0%` `peft_ties` / `77.5%` `base` on the 6-expert `Qwen2.5-3B-Instruct` study).
+- **`vLLM V1` Plugin & React 19 Telemetry Studio (`src/loraspec/serving/`, `ui/`, `loraspec serve` / `replay`)**: Zero-patch `vllm.general_plugins` hook (`loraspec_molora`), FastAPI SSE/WebSocket gateway, `DEMO_REPLAY=true` zero-GPU mode, and dark-mode React 19 token-routing Observatory & Arena (`Dockerfile` + `docker-compose.yml`).
+- **Zero-CDN HTML Certification Card (`--html`), OASIS SARIF 2.1.0 & GitHub Action (`action.yml`)**: Self-contained `< 250 KB` HTML Certification Cards, planted fault corpus (`100%` recall, `0.0%` FAR), and `< 20s` CPU GitHub Action.
 
 ---
 
 ## Quickstart
 
 ```bash
-# Install core CLI & dev checks (zero GPU required; add --extra spectral for NumPy fast path)
-uv sync --extra spectral
+# Install CLI + spectral/kernels/studio extras (runs 100% on CPU/MPS; add CUDA torch+triton on Linux GPUs)
+uv sync --extra spectral --extra kernels --extra studio
 
 # 1. Check Python, CPU/MPS/CUDA backends, and optional extras
 uv run loraspec doctor
@@ -45,6 +43,10 @@ uv run loraspec merge ./adapters/sql_lora ./adapters/rust_lora \
   --method knots_ties \
   --target-rank 16 \
   --out-dir ./artifacts/merged_knots_lora
+
+# 5. Benchmark Arrow-SGMV parity & roofline or launch the zero-GPU Telemetry Studio
+uv run loraspec bench --synthetic --smoke
+DEMO_REPLAY=true uv run loraspec serve --port 8000
 ```
 
 ### GitHub Actions Gate (`action.yml`)
@@ -65,7 +67,7 @@ steps:
 
 See [action/README.md](./action/README.md) for full inputs and outputs.
 
-### Development Checks & Planted Corpus Benchmark
+### Development Checks & Benchmarks
 
 ```bash
 uv run ruff format --check .
@@ -77,10 +79,11 @@ uv run python benchmarks/planted_collisions/generate_corpus.py --out-dir /tmp/lo
 
 ---
 
-## Documentation Index (`SPEC-GATE` SDLC Stages 0–5)
+## Documentation Index (`SPEC-GATE` SDLC Stages 0–6)
 
 | Stage | Document | Description |
 |---|---|---|
+| Report | [docs/TECHNICAL-REPORT.md](./docs/TECHNICAL-REPORT.md) | Empirical `v0.4.0` report: live `NVIDIA A30` `Arrow-SGMV` roofline & 6-expert 4-arm `Qwen2.5-3B` study |
 | Research | [docs/RESEARCH-DOSSIER.md](./docs/RESEARCH-DOSSIER.md) | 2025–2026 LoRA interference, Grassmann geometry, `KnOTS`, `Arrow`, `GenKnowSub` & `vLLM V1` dossier |
 | Stage 0 | [docs/00-CHARTER.md](./docs/00-CHARTER.md) | Charter, 4-Gate rename collision process (`loraspec`), **`SPEC-GATE`** 8-Stage SDLC & Unified Grading Rubric, `₹2,000–₹3,000` budget |
 | Stage 1 | [docs/01-BRD.md](./docs/01-BRD.md) | Graded Business Requirements (`BRD-REQ-01`–`22`), KPIs (`KPI-ENG/RES/SHW`), risk register & Stakeholder Sign-Off Matrix |
@@ -90,7 +93,7 @@ uv run python benchmarks/planted_collisions/generate_corpus.py --out-dir /tmp/lo
 | Stage 4 | [docs/04-DESIGN-KNOTS-MERGER.md](./docs/04-DESIGN-KNOTS-MERGER.md) | `SDD-02`: Memory-safe Gram-QR `KnOTS` alignment, `TIES`/`DARE`, `GenKnowSub` & PEFT export |
 | Stage 4 | [docs/04-DESIGN-TRITON-MOLORA.md](./docs/04-DESIGN-TRITON-MOLORA.md) | `SDD-03`: `Arrow` prototype router, `@triton.jit` Top-$k$ `Arrow-SGMV` & PyTorch parity spec |
 | Stage 4 | [docs/04-DESIGN-VLLM-STUDIO.md](./docs/04-DESIGN-VLLM-STUDIO.md) | `SDD-04`: `vLLM V1` plugin, FastAPI SSE/WS gateway, `DEMO_REPLAY=true` & React 19 Studio |
-| Stage 4 | [docs/04-DESIGN-CLI-CI-BENCHMARKS.md](./docs/04-DESIGN-CLI-CI-BENCHMARKS.md) | `SDD-05`: CLI, SARIF 2.1.0/HTML reports, `action.yml` & L4/A100 4-arm empirical study |
+| Stage 4 | [docs/04-DESIGN-CLI-CI-BENCHMARKS.md](./docs/04-DESIGN-CLI-CI-BENCHMARKS.md) | `SDD-05`: CLI, SARIF 2.1.0/HTML reports, `action.yml` & L4/A30/A100 4-arm empirical study |
 | Stage 5 | [docs/05-IMPLEMENTATION-PLAN.md](./docs/05-IMPLEMENTATION-PLAN.md) | Exhaustive 1-to-1 Bidirectional RTM (`36/36` FRDs, `22/22` Features, exact symbols/tests), file-by-file plan, `GATE-0..7` & INR ledger |
 
 ---
