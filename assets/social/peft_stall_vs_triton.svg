@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 675" width="1200" height="675">
+<rect width="1200" height="675" fill="#0A0D12"/>
+<text x="48" y="54" fill="#F8FAFC" font-family="monospace" font-size="24" font-weight="700">peft Eager Stall vs Triton Arrow-SGMV (71.5% VRAM Saved)</text>
+<rect x="160" y="160" width="180" height="400" fill="#F43F5E"/>
+<rect x="380" y="375.9" width="180" height="184.1" fill="#10B981"/>
+<rect x="680" y="160" width="180" height="400" fill="#F43F5E"/>
+<rect x="900" y="443.0" width="180" height="117.0" fill="#10B981"/>
+<text x="200" y="600" fill="#CBD5E1" font-family="monospace" font-size="16">Latency PEFT vs SGMV</text>
+<text x="710" y="600" fill="#CBD5E1" font-family="monospace" font-size="16">Peak VRAM PEFT vs SGMV</text>
+</svg>

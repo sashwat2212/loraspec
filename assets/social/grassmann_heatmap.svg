@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 675" width="1200" height="675">
+<rect width="1200" height="675" fill="#0A0D12"/>
+<text x="48" y="54" fill="#F8FAFC" font-family="monospace" font-size="24" font-weight="700">Pairwise Grassmann Chordal Similarity | Grade D (Risk 32.8)</text>
+<rect x="240" y="120" width="80" height="80" fill="#38BDF8" opacity="0.85"/>
+<text x="252" y="162" fill="#0A0D12" font-family="monospace" font-size="14" font-weight="700">1.00</text>
+<rect x="324" y="120" width="80" height="80" fill="#10B981" opacity="0.85"/>
+<text x="336" y="162" fill="#0A0D12" font-family="monospace" font-size="14" font-weight="700">0.31</text>
+<rect x="408" y="120" width="80" height="80" fill="#10B981" opacity="0.85"/>
+<text x="420" y="162" fill="#0A0D12" font-family="monospace" font-size="14" font-weight="700">0.25</text>
+<rect x="492" y="120" width="80" height="80" fill="#10B981" opacity="0.85"/>
+<text x="504" y="162" fill="#0A0D12" font-family="monospace" font-size="14" font-weight="700">0.33</text>
+<rect x="576" y="120" width="80" height="80" fill="#10B981" opacity="0.85"/>
+<text x="588" y="162" fill="#0A0D12" font-family="monospace" font-size="14" font-weight="700">0.19</text>
+<text x="60" y="162" fill="#CBD5E1" font-family="monospace" font-size="14">sql-lora</text>
+<rect x="240" y="204" width="80" height="80" fill="#10B981" opacity="0.85"/>
+<text x="252" y="246" fill="#0A0D12" font-family="monospace" font-size="14" font-weight="700">0.31</text>
+<rect x="324" y="204" width="80" height="80" fill="#38BDF8" opacity="0.85"/>
+<text x="336" y="246" fill="#0A0D12" font-family="monospace" font-size="14" font-weight="700">1.00</text>
+<rect x="408" y="204" width="80" height="80" fill="#10B981" opacity="0.85"/>
+<text x="420" y="246" fill="#0A0D12" font-family="monospace" font-size="14" font-weight="700">0.32</text>
+<rect x="492" y="204" width="80" height="80" fill="#10B981" opacity="0.85"/>
+<text x="504" y="246" fill="#0A0D12" font-family="monospace" font-size="14" font-weight="700">0.28</text>
+<rect x="576" y="204" width="80" height="80" fill="#10B981" opacity="0.85"/>
+<text x="588" y="246" fill="#0A0D12" font-family="monospace" font-size="14" font-weight="700">0.28</text>
+<text x="60" y="246" fill="#CBD5E1" font-family="monospace" font-size="14">rust-lora</text>
+<rect x="240" y="288" width="80" height="80" fill="#10B981" opacity="0.85"/>
+<text x="252" y="330" fill="#0A0D12" font-family="monospace" font-size="14" font-weight="700">0.25</text>
+<rect x="324" y="288" width="80" height="80" fill="#10B981" opacity="0.85"/>
+<text x="336" y="330" fill="#0A0D12" font-family="monospace" font-size="14" font-weight="700">0.32</text>
+<rect x="408" y="288" width="80" height="80" fill="#38BDF8" opacity="0.85"/>
+<text x="420" y="330" fill="#0A0D12" font-family="monospace" font-size="14" font-weight="700">1.00</text>
+<rect x="492" y="288" width="80" height="80" fill="#10B981" opacity="0.85"/>
+<text x="504" y="330" fill="#0A0D12" font-family="monospace" font-size="14" font-weight="700">0.36</text>
+<rect x="576" y="288" width="80" height="80" fill="#10B981" opacity="0.85"/>
+<text x="588" y="330" fill="#0A0D12" font-family="monospace" font-size="14" font-weight="700">0.25</text>
+<text x="60" y="330" fill="#CBD5E1" font-family="monospace" font-size="14">json-lora</text>
+<rect x="240" y="372" width="80" height="80" fill="#10B981" opacity="0.85"/>
+<text x="252" y="414" fill="#0A0D12" font-family="monospace" font-size="14" font-weight="700">0.33</text>
+<rect x="324" y="372" width="80" height="80" fill="#10B981" opacity="0.85"/>
+<text x="336" y="414" fill="#0A0D12" font-family="monospace" font-size="14" font-weight="700">0.28</text>
+<rect x="408" y="372" width="80" height="80" fill="#10B981" opacity="0.85"/>
+<text x="420" y="414" fill="#0A0D12" font-family="monospace" font-size="14" font-weight="700">0.36</text>
+<rect x="492" y="372" width="80" height="80" fill="#38BDF8" opacity="0.85"/>
+<text x="504" y="414" fill="#0A0D12" font-family="monospace" font-size="14" font-weight="700">1.00</text>
+<rect x="576" y="372" width="80" height="80" fill="#10B981" opacity="0.85"/>
+<text x="588" y="414" fill="#0A0D12" font-family="monospace" font-size="14" font-weight="700">0.32</text>
+<text x="60" y="414" fill="#CBD5E1" font-family="monospace" font-size="14">python-lora</text>
+<rect x="240" y="456" width="80" height="80" fill="#10B981" opacity="0.85"/>
+<text x="252" y="498" fill="#0A0D12" font-family="monospace" font-size="14" font-weight="700">0.19</text>
+<rect x="324" y="456" width="80" height="80" fill="#10B981" opacity="0.85"/>
+<text x="336" y="498" fill="#0A0D12" font-family="monospace" font-size="14" font-weight="700">0.28</text>
+<rect x="408" y="456" width="80" height="80" fill="#10B981" opacity="0.85"/>
+<text x="420" y="498" fill="#0A0D12" font-family="monospace" font-size="14" font-weight="700">0.25</text>
+<rect x="492" y="456" width="80" height="80" fill="#10B981" opacity="0.85"/>
+<text x="504" y="498" fill="#0A0D12" font-family="monospace" font-size="14" font-weight="700">0.32</text>
+<rect x="576" y="456" width="80" height="80" fill="#38BDF8" opacity="0.85"/>
+<text x="588" y="498" fill="#0A0D12" font-family="monospace" font-size="14" font-weight="700">1.00</text>
+<text x="60" y="498" fill="#CBD5E1" font-family="monospace" font-size="14">math-lora</text>
+</svg>

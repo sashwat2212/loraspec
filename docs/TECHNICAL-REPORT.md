@@ -48,7 +48,15 @@ Measured during `GATE-6 (M2)` on E2E Cloud (`NVIDIA Driver 570.133.20`, `CUDA 12
 ## 4. Empirical Results (`M4` Live GPU Output Section)
 
 <!-- M4_LIVE_RESULTS_START -->
-*Pending manual terminal execution of `prepare_adapters.py --no-smoke` + `eval_4arm.py --no-smoke` on E2E Cloud `Nvidia-L4` / `A30` and `Nvidia-A100`. Run `uv run python scripts/export_social_assets.py --eval-dir artifacts/m4_l4_eval --a100-dir artifacts/m4_a100_eval --update-report` after downloading GPU artifacts to populate this table automatically.*
+### Latest Verified `eval_4arm.py` Summary (`e2e_a30_24gb`, `backend=hf_cuda`, `smoke=False`)
+
+| Arm | Single `pass@1` | Compositional `pass@1` | Routing Purity | Mean ITL (ms) |
+|---|---|---|---|---|
+| `base` | `77.5%` | `8.3%` | `0.0%` | `31.41` |
+| `peft_linear` | `75.0%` | `11.1%` | `0.0%` | `65.94` |
+| `peft_ties` | `80.0%` | `0.0%` | `0.0%` | `66.50` |
+| `knots_ties` | `60.0%` | `8.3%` | `0.0%` | `66.72` |
+| `triton_arrow_sgmv` | `100.0%` | `2.8%` | `38.1%` | `282.25` |
 <!-- M4_LIVE_RESULTS_END -->
 
 ---

@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 675" width="1200" height="675">
+<rect width="1200" height="675" fill="#0A0D12"/>
+<text x="48" y="54" fill="#F8FAFC" font-family="monospace" font-size="24" font-weight="700">Four-Arm Multi-LoRA Ablation (pass@1 Accuracy)</text>
+<rect x="110" y="372" width="147" height="188" fill="#64748B"/>
+<text x="110" y="360" fill="#F8FAFC" font-family="monospace" font-size="16">44.7%</text>
+<text x="110" y="595" fill="#CBD5E1" font-family="monospace" font-size="14">base</text>
+<rect x="302" y="372" width="147" height="188" fill="#FB7185"/>
+<text x="302" y="360" fill="#F8FAFC" font-family="monospace" font-size="16">44.7%</text>
+<text x="302" y="595" fill="#CBD5E1" font-family="monospace" font-size="14">peft_linear</text>
+<rect x="494" y="383" width="147" height="177" fill="#F59E0B"/>
+<text x="494" y="371" fill="#F8FAFC" font-family="monospace" font-size="16">42.1%</text>
+<text x="494" y="595" fill="#CBD5E1" font-family="monospace" font-size="14">peft_ties</text>
+<rect x="686" y="411" width="147" height="149" fill="#8B5CF6"/>
+<text x="686" y="399" fill="#F8FAFC" font-family="monospace" font-size="16">35.5%</text>
+<text x="686" y="595" fill="#CBD5E1" font-family="monospace" font-size="14">knots_ties</text>
+<rect x="878" y="333" width="147" height="227" fill="#10B981"/>
+<text x="878" y="321" fill="#F8FAFC" font-family="monospace" font-size="16">53.9%</text>
+<text x="878" y="595" fill="#CBD5E1" font-family="monospace" font-size="14">triton_arrow_sgmv</text>
+</svg>
