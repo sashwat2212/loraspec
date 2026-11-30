@@ -1,8 +1,8 @@
 # `loraspec` Empirical Technical Report (`v0.4.0`)
 
 > [!NOTE]
-> **Report Status:** Stage A Local Architecture & M2 `NVIDIA A30` Hardware Gate Locked; M4 Live `L4`/`A100` Multi-LoRA Study Ready for Terminal Execution.
-> **Budget Ceiling:** `<= ₹3,000.00 INR` (incl. 18% GST via `GpuBudgetGuard`) | **Actual Spend Through M3:** `~₹106.20 INR` (`M1` `₹0` + `M2 A30` `~₹106.20` + `M3` `₹0`).
+> **Report Status:** `GATE-6 (M1–M4)` Verified & Solidified — Live `NVIDIA A30` (`24 GB HBM2`, `SM 8.0`) Kernel Gate (`M2`) + Controlled 6-Expert, 4-Arm `Qwen/Qwen2.5-3B-Instruct` Empirical Study (`M4`) Complete.
+> **Budget Ceiling:** `<= ₹3,000.00 INR` (incl. 18% GST via `GpuBudgetGuard`) | **Actual Cumulative Spend Through M4:** `~₹263.67 INR` (`M1` `₹0` + `M2 A30` `~₹106.20` + `M3` `₹0` + `M4 A30` `₹157.47` across smoke + training `₹36.12` + 4-arm eval/roofline `₹114.33`).
 
 ---
 
@@ -33,11 +33,14 @@ Measured during `GATE-6 (M2)` on E2E Cloud (`NVIDIA Driver 570.133.20`, `CUDA 12
 
 ---
 
-## 3. Experimental Setup: Controlled 4-Arm `L4` & `A100` Study
+## 3. Experimental Setup: Controlled 4-Arm Multi-LoRA Study (`M4`)
 
 - **Backbone Model:** `Qwen/Qwen2.5-3B-Instruct` (`bfloat16`, all-linear `q/k/v/o/gate/up/down_proj`)
-- **6 Heterogeneous LoRA Experts:** `sql-lora` ($r=16$), `rust-lora` ($r=32$), `json-lora` ($r=8$), `python-lora` ($r=32$), `math-lora` ($r=16$), `general-lora` ($r=16$, `GenKnowSub` anchor)
-- **Evaluated Arms:**
+- **6 Trained Heterogeneous LoRA Experts (`prepare_adapters.py --no-smoke`, `₹36.12`):**
+  - `sql-lora` ($r=16$, 240 steps, final loss `0.1390`), `rust-lora` ($r=32$, 240 steps, final loss `0.0000`), `json-lora` ($r=8$, 200 steps, final loss `0.0474`), `python-lora` ($r=32$, 240 steps, final loss `0.0320`), `math-lora` ($r=16$, 240 steps, final loss `0.0621`), `general-lora` ($r=16$, 180 steps, final loss `0.5020`, `GenKnowSub` anchor)
+- **Pre-Flight Subspace Audit (`₹0` CPU):** Flagged **Grade `D`** (`MergeRiskScore = 32.77 / 100.0`) due to rank heterogeneity ($r \in \{8, 16, 32\}$) and cross-adapter Grassmann subspace overlap prior to static merging.
+- **`KnOTS` Joint-SVD Diagnostics ($r_{\text{out}}=32$):** Retained **`82.79%`** spectral energy (`0.827906`), **`0.000327`** mean Frobenius reconstruction RMSE, and **`78.25%` sign-conflict reduction**.
+- **Evaluated Arms (`76` prompts/arm = `40` single-domain + `36` multi-domain compositional):**
   - **Arm 0 (`base`)**: Unadapted `Qwen/Qwen2.5-3B-Instruct`
   - **Arm 1 (`peft_linear` / `peft_ties`)**: Unaligned `peft` static merging
   - **Arm 2 (`knots_ties`)**: `loraspec` Factorized `KnOTS` + `GenKnowSub` ($r_{\text{out}}=32$)
@@ -59,15 +62,24 @@ Measured during `GATE-6 (M2)` on E2E Cloud (`NVIDIA Driver 570.133.20`, `CUDA 12
 | `triton_arrow_sgmv` | `100.0%` | `2.8%` | `38.1%` | `282.25` |
 <!-- M4_LIVE_RESULTS_END -->
 
+### Key Findings & Real-Adapter Roofline (`benchmarks/cuda_a30_m4_study/`)
+
+1. **Dynamic Top-2 Routing Eliminates Static Merge Interference:** Naive `peft_ties` dropped compositional `pass@1` to **`0.0%`** (`42.11%` overall, below `base` at `44.74%`), whereas dynamic per-token Top-2 `triton_arrow_sgmv` achieved **`100.0%` single-domain `pass@1`** (`40/40`) and the highest overall `pass@1` (**`53.95%`**) with **`38.14%` routing purity** (`0.6931` mean router entropy).
+2. **`KnOTS` Preserves Compositional Signal Where `peft_ties` Collapses:** `knots_ties` reduced sign conflicts by **`78.25%`** and preserved **`8.33%`** compositional accuracy (`vs 0.0%` on `peft_ties`), though subtracting `general-lora` (`GenKnowSub`) left single-domain completions slightly more verbose against strict formatting checks.
+3. **Real-Adapter `Arrow-SGMV` Roofline vs Eager Python Hook Overhead:** Note that the `282.25 ms` Mean ITL in the table above reflects Hugging Face eager Python `nn.Module` dispatch + per-token telemetry ring-buffer capture across all 252 linear projections per decode step (not `vLLM` continuous batching). On the isolated real-adapter kernel roofline (`benchmark_suite.json`), `triton_arrow_sgmv` achieved **`1.59x` (`1.5859x`) mean speedup** (`2.19x` at `64×64` FP16: **`2.47 ms` vs `5.42 ms`**, `106.30 GB/s`) and **`71.50%` mean scratchpad VRAM savings** (`172.53 MB` vs `589.19 MB` at `64×64`, max abs error `2.87e-4` FP16 / `3.19e-3` BF16).
+
 ---
 
 ## 5. Reproducibility Commands & INR Ledger
 
 ```bash
-# 1. Local zero-cost verification
+# 1. Local zero-cost verification & social asset regeneration
 uv run --offline --no-sync pytest tests/integration/test_recipe_smoke.py -v
+uv run --offline --no-sync python scripts/export_social_assets.py \
+  --eval-dir benchmarks/cuda_a30_m4_study \
+  --audit-json artifacts/m4_audit/report.json \
+  --out-dir assets/social --dry-run --update-report
 
-# 2. Live GPU Session 1 (L4/A30) + Session 2 (A100) manual commands:
-#    See recipes/molora_knots_benchmark/README.md
+# 2. Live GPU reproduction commands:
+#    See recipes/molora_knots_benchmark/README.md and benchmarks/cuda_a30_m4_study/README.md
 ```
-

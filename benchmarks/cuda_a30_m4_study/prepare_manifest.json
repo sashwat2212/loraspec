@@ -1,0 +1,100 @@
+{
+  "experiment_name": "loraspec-m4-molora-knots-study",
+  "base_model": "Qwen/Qwen2.5-3B-Instruct",
+  "backend": "hf_cuda",
+  "hardware_profile": "e2e_a30_24gb",
+  "smoke": false,
+  "adapters": [
+    {
+      "adapter_id": "sql-lora",
+      "domain": "sql",
+      "rank": 16,
+      "steps": 240,
+      "last_loss": 0.139,
+      "peak_vram_mb": 7954.62,
+      "status": "trained",
+      "sha256": "4a4817822745f67f908736538d2ce32b6381641cb8f322d64a4875b64f48cdc8",
+      "path": "/root/loraspec/artifacts/m4_adapters/sql-lora"
+    },
+    {
+      "adapter_id": "rust-lora",
+      "domain": "rust",
+      "rank": 32,
+      "steps": 240,
+      "last_loss": 0.0,
+      "peak_vram_mb": 7593.81,
+      "status": "trained",
+      "sha256": "f11c65a864fb84ef6595c346acc19ea710b11e60a32f0eca877327ff877039bb",
+      "path": "/root/loraspec/artifacts/m4_adapters/rust-lora"
+    },
+    {
+      "adapter_id": "json-lora",
+      "domain": "json",
+      "rank": 8,
+      "steps": 200,
+      "last_loss": 0.0474,
+      "peak_vram_mb": 9381.29,
+      "status": "trained",
+      "sha256": "7f6392904d9f7fe150999f2664009637b207738648229d4c6e9418c6f3f7ec80",
+      "path": "/root/loraspec/artifacts/m4_adapters/json-lora"
+    },
+    {
+      "adapter_id": "python-lora",
+      "domain": "python",
+      "rank": 32,
+      "steps": 240,
+      "last_loss": 0.032,
+      "peak_vram_mb": 9256.13,
+      "status": "trained",
+      "sha256": "a2e739b699f11e714c16b2f51af70c3beedb850be97d118a414684cb6e75508e",
+      "path": "/root/loraspec/artifacts/m4_adapters/python-lora"
+    },
+    {
+      "adapter_id": "math-lora",
+      "domain": "math",
+      "rank": 16,
+      "steps": 240,
+      "last_loss": 0.0621,
+      "peak_vram_mb": 9192.16,
+      "status": "trained",
+      "sha256": "6b05992f7c083860253af2022a645402d36f849f3d0f4af649e6c1476b5120c2",
+      "path": "/root/loraspec/artifacts/m4_adapters/math-lora"
+    },
+    {
+      "adapter_id": "general-lora",
+      "domain": "general",
+      "rank": 16,
+      "steps": 180,
+      "last_loss": 0.502,
+      "peak_vram_mb": 8724.47,
+      "status": "trained",
+      "sha256": "893da8cbd16187e90c0802da5e3081ec759e30418ded94d930d8f659b97fe20e",
+      "path": "/root/loraspec/artifacts/m4_adapters/general-lora"
+    }
+  ],
+  "manifest": {
+    "run_id": "5b2dfe14-daa6-46e9-83dc-7fd4e2d26815",
+    "loraspec_version": "0.4.0",
+    "timestamp_utc": "2026-11-29T10:52:55.814922+00:00",
+    "git_sha": null,
+    "host_os": "linux",
+    "host_arch": "x86_64",
+    "accelerator_backend": "triton_cuda",
+    "adapter_sha256s": {
+      "general-lora": "893da8cbd16187e90c0802da5e3081ec759e30418ded94d930d8f659b97fe20e",
+      "json-lora": "7f6392904d9f7fe150999f2664009637b207738648229d4c6e9418c6f3f7ec80",
+      "math-lora": "6b05992f7c083860253af2022a645402d36f849f3d0f4af649e6c1476b5120c2",
+      "python-lora": "a2e739b699f11e714c16b2f51af70c3beedb850be97d118a414684cb6e75508e",
+      "rust-lora": "f11c65a864fb84ef6595c346acc19ea710b11e60a32f0eca877327ff877039bb",
+      "sql-lora": "4a4817822745f67f908736538d2ce32b6381641cb8f322d64a4875b64f48cdc8"
+    },
+    "rng_seed": 42,
+    "total_gpu_cost_inr": 36.1202,
+    "cli_args": [
+      "prepare_adapters.py",
+      "--backend=hf_cuda",
+      "--hardware=e2e_a30_24gb",
+      "--no-smoke"
+    ]
+  }
+}
