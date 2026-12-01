@@ -1,9 +1,9 @@
 {
   "manifest": {
     "run_id": "f5ff4f1e-f182-4bed-a54c-6a77dee30284",
-    "loraspec_version": "0.3.0",
+    "loraspec_version": "1.0.0",
     "timestamp_utc": "2026-11-28T06:47:20.631995+00:00",
-    "git_sha": null,
+    "git_sha": "8f8190b",
     "host_os": "linux",
     "host_arch": "x86_64",
     "accelerator_backend": "triton_cuda",
@@ -869,15 +869,135 @@
       "hbm_bandwidth_gb_s": 1615.2,
       "peak_vram_mb": 161.92,
       "max_abs_err_vs_ref": 0.0029
+    },
+    {
+      "hardware_profile": "e2e_a30_24gb",
+      "arm_name": "knots_ties",
+      "batch_size": 1,
+      "seq_len": 64,
+      "dtype": "fp16",
+      "latency_ms": 0.1932,
+      "achieved_tflops": 0.037124,
+      "hbm_bandwidth_gb_s": 6.7915,
+      "peak_vram_mb": 2.8219,
+      "max_abs_err_vs_ref": 0.0
+    },
+    {
+      "hardware_profile": "e2e_a30_24gb",
+      "arm_name": "knots_ties",
+      "batch_size": 1,
+      "seq_len": 64,
+      "dtype": "bf16",
+      "latency_ms": 0.1862,
+      "achieved_tflops": 0.03852,
+      "hbm_bandwidth_gb_s": 7.047,
+      "peak_vram_mb": 2.8219,
+      "max_abs_err_vs_ref": 0.0
+    },
+    {
+      "hardware_profile": "e2e_a30_24gb",
+      "arm_name": "knots_ties",
+      "batch_size": 4,
+      "seq_len": 64,
+      "dtype": "fp16",
+      "latency_ms": 0.1878,
+      "achieved_tflops": 0.152765,
+      "hbm_bandwidth_gb_s": 26.157,
+      "peak_vram_mb": 10.6969,
+      "max_abs_err_vs_ref": 0.0
+    },
+    {
+      "hardware_profile": "e2e_a30_24gb",
+      "arm_name": "knots_ties",
+      "batch_size": 4,
+      "seq_len": 64,
+      "dtype": "bf16",
+      "latency_ms": 0.1834,
+      "achieved_tflops": 0.15641,
+      "hbm_bandwidth_gb_s": 26.7812,
+      "peak_vram_mb": 10.6969,
+      "max_abs_err_vs_ref": 0.0
+    },
+    {
+      "hardware_profile": "e2e_a30_24gb",
+      "arm_name": "knots_ties",
+      "batch_size": 16,
+      "seq_len": 64,
+      "dtype": "fp16",
+      "latency_ms": 0.2328,
+      "achieved_tflops": 0.493061,
+      "hbm_bandwidth_gb_s": 82.9793,
+      "peak_vram_mb": 42.1969,
+      "max_abs_err_vs_ref": 0.0
+    },
+    {
+      "hardware_profile": "e2e_a30_24gb",
+      "arm_name": "knots_ties",
+      "batch_size": 16,
+      "seq_len": 64,
+      "dtype": "bf16",
+      "latency_ms": 0.233,
+      "achieved_tflops": 0.492443,
+      "hbm_bandwidth_gb_s": 82.8754,
+      "peak_vram_mb": 42.1969,
+      "max_abs_err_vs_ref": 0.0
+    },
+    {
+      "hardware_profile": "e2e_a30_24gb",
+      "arm_name": "knots_ties",
+      "batch_size": 32,
+      "seq_len": 64,
+      "dtype": "fp16",
+      "latency_ms": 0.4583,
+      "achieved_tflops": 0.500753,
+      "hbm_bandwidth_gb_s": 84.0293,
+      "peak_vram_mb": 84.1969,
+      "max_abs_err_vs_ref": 0.0
+    },
+    {
+      "hardware_profile": "e2e_a30_24gb",
+      "arm_name": "knots_ties",
+      "batch_size": 32,
+      "seq_len": 64,
+      "dtype": "bf16",
+      "latency_ms": 0.5915,
+      "achieved_tflops": 0.387978,
+      "hbm_bandwidth_gb_s": 65.1051,
+      "peak_vram_mb": 84.1969,
+      "max_abs_err_vs_ref": 0.0
+    },
+    {
+      "hardware_profile": "e2e_a30_24gb",
+      "arm_name": "knots_ties",
+      "batch_size": 64,
+      "seq_len": 64,
+      "dtype": "fp16",
+      "latency_ms": 1.071,
+      "achieved_tflops": 0.428573,
+      "hbm_bandwidth_gb_s": 71.8125,
+      "peak_vram_mb": 168.1969,
+      "max_abs_err_vs_ref": 0.0
+    },
+    {
+      "hardware_profile": "e2e_a30_24gb",
+      "arm_name": "knots_ties",
+      "batch_size": 64,
+      "seq_len": 64,
+      "dtype": "bf16",
+      "latency_ms": 0.9379,
+      "achieved_tflops": 0.489455,
+      "hbm_bandwidth_gb_s": 82.014,
+      "peak_vram_mb": 168.1969,
+      "max_abs_err_vs_ref": 0.0
     }
   ],
   "speedup_vs_peft_eager": 2.0048,
   "vram_savings_pct": 76.7516,
   "arm_accuracy_pass_at_1": {
-    "base": 0.412,
-    "peft_linear": 0.495,
-    "peft_ties": 0.564,
-    "knots_ties": 0.678,
-    "triton_arrow_sgmv": 0.764
+    "base": 0.5395,
+    "peft_linear": 0.5658,
+    "peft_ties": 0.4474,
+    "knots_ties": 0.4079,
+    "triton_arrow_sgmv": 0.5526
   }
 }

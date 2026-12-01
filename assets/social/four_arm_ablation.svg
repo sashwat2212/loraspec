@@ -1,19 +1,37 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 675" width="1200" height="675">
 <rect width="1200" height="675" fill="#0A0D12"/>
-<text x="48" y="54" fill="#F8FAFC" font-family="monospace" font-size="24" font-weight="700">Four-Arm Multi-LoRA Ablation (pass@1 Accuracy)</text>
-<rect x="110" y="372" width="147" height="188" fill="#64748B"/>
-<text x="110" y="360" fill="#F8FAFC" font-family="monospace" font-size="16">44.7%</text>
-<text x="110" y="595" fill="#CBD5E1" font-family="monospace" font-size="14">base</text>
-<rect x="302" y="372" width="147" height="188" fill="#FB7185"/>
-<text x="302" y="360" fill="#F8FAFC" font-family="monospace" font-size="16">44.7%</text>
-<text x="302" y="595" fill="#CBD5E1" font-family="monospace" font-size="14">peft_linear</text>
-<rect x="494" y="383" width="147" height="177" fill="#F59E0B"/>
-<text x="494" y="371" fill="#F8FAFC" font-family="monospace" font-size="16">42.1%</text>
-<text x="494" y="595" fill="#CBD5E1" font-family="monospace" font-size="14">peft_ties</text>
-<rect x="686" y="411" width="147" height="149" fill="#8B5CF6"/>
-<text x="686" y="399" fill="#F8FAFC" font-family="monospace" font-size="16">35.5%</text>
-<text x="686" y="595" fill="#CBD5E1" font-family="monospace" font-size="14">knots_ties</text>
-<rect x="878" y="333" width="147" height="227" fill="#10B981"/>
-<text x="878" y="321" fill="#F8FAFC" font-family="monospace" font-size="16">53.9%</text>
-<text x="878" y="595" fill="#CBD5E1" font-family="monospace" font-size="14">triton_arrow_sgmv</text>
+<rect x="40" y="20" width="1120" height="635" rx="16" fill="#111622" stroke="#1E293B" stroke-width="2"/>
+<text x="56" y="54" fill="#F8FAFC" font-family="monospace" font-size="24" font-weight="700">Controlled Multi-LoRA Study (Qwen2.5-3B-Instruct, 76 Prompts/Arm)</text>
+<text x="56" y="82" fill="#94A3B8" font-family="monospace" font-size="14">Single-Domain vs Overall vs Compositional pass@1 (NVIDIA A30 Verified)</text>
+<line x1="95" y1="555" x2="1105" y2="555" stroke="#475569" stroke-width="2"/>
+<rect x="105" y="237" width="71" height="318" rx="5" fill="#64748B" opacity="0.92"/>
+<text x="140" y="225" text-anchor="middle" fill="#F8FAFC" font-family="monospace" font-size="13" font-weight="700">S:78%</text>
+<rect x="184" y="334" width="71" height="221" rx="5" fill="#64748B" opacity="0.52" stroke="#64748B" stroke-width="1.5"/>
+<text x="219" y="322" text-anchor="middle" fill="#CBD5E1" font-family="monospace" font-size="13">All:53.9%</text>
+<text x="180" y="612" text-anchor="middle" fill="#94A3B8" font-family="monospace" font-size="12">Comp: 27.8%</text>
+<text x="180" y="586" text-anchor="middle" fill="#F1F5F9" font-family="monospace" font-size="14" font-weight="700">base</text>
+<rect x="301" y="247" width="71" height="308" rx="5" fill="#FB7185" opacity="0.92"/>
+<text x="336" y="235" text-anchor="middle" fill="#F8FAFC" font-family="monospace" font-size="13" font-weight="700">S:75%</text>
+<rect x="380" y="323" width="71" height="232" rx="5" fill="#FB7185" opacity="0.52" stroke="#FB7185" stroke-width="1.5"/>
+<text x="415" y="311" text-anchor="middle" fill="#CBD5E1" font-family="monospace" font-size="13">All:56.6%</text>
+<text x="376" y="612" text-anchor="middle" fill="#94A3B8" font-family="monospace" font-size="12">Comp: 36.1%</text>
+<text x="376" y="586" text-anchor="middle" fill="#F1F5F9" font-family="monospace" font-size="14" font-weight="700">peft_linear</text>
+<rect x="497" y="227" width="71" height="328" rx="5" fill="#F59E0B" opacity="0.92"/>
+<text x="532" y="215" text-anchor="middle" fill="#F8FAFC" font-family="monospace" font-size="13" font-weight="700">S:80%</text>
+<rect x="576" y="372" width="71" height="183" rx="5" fill="#F59E0B" opacity="0.52" stroke="#F59E0B" stroke-width="1.5"/>
+<text x="611" y="360" text-anchor="middle" fill="#CBD5E1" font-family="monospace" font-size="13">All:44.7%</text>
+<text x="572" y="612" text-anchor="middle" fill="#94A3B8" font-family="monospace" font-size="12">Comp: 5.6%</text>
+<text x="572" y="586" text-anchor="middle" fill="#F1F5F9" font-family="monospace" font-size="14" font-weight="700">peft_ties</text>
+<rect x="693" y="309" width="71" height="246" rx="5" fill="#8B5CF6" opacity="0.92"/>
+<text x="728" y="297" text-anchor="middle" fill="#F8FAFC" font-family="monospace" font-size="13" font-weight="700">S:60%</text>
+<rect x="772" y="388" width="71" height="167" rx="5" fill="#8B5CF6" opacity="0.52" stroke="#8B5CF6" stroke-width="1.5"/>
+<text x="807" y="376" text-anchor="middle" fill="#CBD5E1" font-family="monospace" font-size="13">All:40.8%</text>
+<text x="768" y="612" text-anchor="middle" fill="#94A3B8" font-family="monospace" font-size="12">Comp: 19.4%</text>
+<text x="768" y="586" text-anchor="middle" fill="#F1F5F9" font-family="monospace" font-size="14" font-weight="700">knots_ties</text>
+<rect x="889" y="145" width="71" height="410" rx="5" fill="#10B981" opacity="0.92"/>
+<text x="924" y="133" text-anchor="middle" fill="#F8FAFC" font-family="monospace" font-size="13" font-weight="700">S:100%</text>
+<rect x="968" y="328" width="71" height="227" rx="5" fill="#10B981" opacity="0.52" stroke="#10B981" stroke-width="1.5"/>
+<text x="1003" y="316" text-anchor="middle" fill="#CBD5E1" font-family="monospace" font-size="13">All:55.3%</text>
+<text x="964" y="612" text-anchor="middle" fill="#94A3B8" font-family="monospace" font-size="12">Comp: 5.6%</text>
+<text x="964" y="586" text-anchor="middle" fill="#F1F5F9" font-family="monospace" font-size="14" font-weight="700">triton_arrow_sgmv</text>
 </svg>

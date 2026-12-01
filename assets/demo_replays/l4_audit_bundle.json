@@ -9,11 +9,11 @@
     "host_arch": "arm64",
     "accelerator_backend": "torch_cpu",
     "adapter_sha256s": {
-      "json-lora": "c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3",
-      "math-lora": "d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4",
-      "python-lora": "e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5",
-      "rust-lora": "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
-      "sql-lora": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
+      "sql-lora": "4a4817822745f67f908736538d2ce32b6381641cb8f322d64a4875b64f48cdc8",
+      "rust-lora": "f11c65a864fb84ef6595c346acc19ea710b11e60a32f0eca877327ff877039bb",
+      "json-lora": "7f6392904d9f7fe150999f2664009637b207738648229d4c6e9418c6f3f7ec80",
+      "math-lora": "6b05992f7c083860253af2022a645402d36f849f3d0f4af649e6c1476b5120c2",
+      "python-lora": "a2e739b699f11e714c16b2f51af70c3beedb850be97d118a414684cb6e75508e"
     },
     "rng_seed": 42,
     "total_gpu_cost_inr": 0.0,
@@ -50,7 +50,7 @@
         "down_proj"
       ],
       "total_lora_params": 2752512,
-      "weights_sha256": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+      "weights_sha256": "4a4817822745f67f908736538d2ce32b6381641cb8f322d64a4875b64f48cdc8",
       "layers": [
         {
           "layer_name": "base_model.model.layers.12.mlp.down_proj",
@@ -99,7 +99,7 @@
         "down_proj"
       ],
       "total_lora_params": 5505024,
-      "weights_sha256": "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+      "weights_sha256": "f11c65a864fb84ef6595c346acc19ea710b11e60a32f0eca877327ff877039bb",
       "layers": [
         {
           "layer_name": "base_model.model.layers.12.mlp.down_proj",
@@ -148,7 +148,7 @@
         "down_proj"
       ],
       "total_lora_params": 1376256,
-      "weights_sha256": "c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3",
+      "weights_sha256": "7f6392904d9f7fe150999f2664009637b207738648229d4c6e9418c6f3f7ec80",
       "layers": [
         {
           "layer_name": "base_model.model.layers.12.mlp.down_proj",
@@ -197,7 +197,7 @@
         "down_proj"
       ],
       "total_lora_params": 2752512,
-      "weights_sha256": "d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4",
+      "weights_sha256": "6b05992f7c083860253af2022a645402d36f849f3d0f4af649e6c1476b5120c2",
       "layers": [
         {
           "layer_name": "base_model.model.layers.12.mlp.down_proj",
@@ -246,7 +246,7 @@
         "down_proj"
       ],
       "total_lora_params": 5505024,
-      "weights_sha256": "e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5",
+      "weights_sha256": "a2e739b699f11e714c16b2f51af70c3beedb850be97d118a414684cb6e75508e",
       "layers": [
         {
           "layer_name": "base_model.model.layers.12.mlp.down_proj",
@@ -607,6 +607,186 @@
       "grassmann_geodesic_dist": 1.56,
       "row_chordal_similarity": 0.43,
       "sign_conflict_rate": 0.39
+    },
+    {
+      "adapter_a": "sql-lora",
+      "adapter_b": "rust-lora",
+      "layer_name": "base_model.model.layers.35.mlp.down_proj",
+      "active_rank_a": 16,
+      "active_rank_b": 32,
+      "principal_angles_deg": [
+        68.4,
+        74.1,
+        80.2,
+        85.9
+      ],
+      "cos_principal_angle_max": 0.3681,
+      "grassmann_chordal_similarity": 0.084,
+      "grassmann_geodesic_dist": 2.38,
+      "row_chordal_similarity": 0.14,
+      "sign_conflict_rate": 0.048
+    },
+    {
+      "adapter_a": "sql-lora",
+      "adapter_b": "json-lora",
+      "layer_name": "base_model.model.layers.35.mlp.down_proj",
+      "active_rank_a": 16,
+      "active_rank_b": 8,
+      "principal_angles_deg": [
+        52.1,
+        61.3,
+        73.5,
+        82.0
+      ],
+      "cos_principal_angle_max": 0.6143,
+      "grassmann_chordal_similarity": 0.1435,
+      "grassmann_geodesic_dist": 1.94,
+      "row_chordal_similarity": 0.29,
+      "sign_conflict_rate": 0.104
+    },
+    {
+      "adapter_a": "sql-lora",
+      "adapter_b": "math-lora",
+      "layer_name": "base_model.model.layers.35.mlp.down_proj",
+      "active_rank_a": 16,
+      "active_rank_b": 16,
+      "principal_angles_deg": [
+        72.0,
+        77.6,
+        83.4,
+        88.1
+      ],
+      "cos_principal_angle_max": 0.309,
+      "grassmann_chordal_similarity": 0.0665,
+      "grassmann_geodesic_dist": 2.52,
+      "row_chordal_similarity": 0.11,
+      "sign_conflict_rate": 0.036
+    },
+    {
+      "adapter_a": "sql-lora",
+      "adapter_b": "python-lora",
+      "layer_name": "base_model.model.layers.35.mlp.down_proj",
+      "active_rank_a": 16,
+      "active_rank_b": 32,
+      "principal_angles_deg": [
+        61.5,
+        69.2,
+        76.8,
+        84.3
+      ],
+      "cos_principal_angle_max": 0.4772,
+      "grassmann_chordal_similarity": 0.1085,
+      "grassmann_geodesic_dist": 2.18,
+      "row_chordal_similarity": 0.22,
+      "sign_conflict_rate": 0.072
+    },
+    {
+      "adapter_a": "rust-lora",
+      "adapter_b": "json-lora",
+      "layer_name": "base_model.model.layers.35.mlp.down_proj",
+      "active_rank_a": 32,
+      "active_rank_b": 8,
+      "principal_angles_deg": [
+        64.2,
+        71.0,
+        78.9,
+        85.1
+      ],
+      "cos_principal_angle_max": 0.4352,
+      "grassmann_chordal_similarity": 0.098,
+      "grassmann_geodesic_dist": 2.26,
+      "row_chordal_similarity": 0.19,
+      "sign_conflict_rate": 0.06
+    },
+    {
+      "adapter_a": "rust-lora",
+      "adapter_b": "math-lora",
+      "layer_name": "base_model.model.layers.35.mlp.down_proj",
+      "active_rank_a": 32,
+      "active_rank_b": 16,
+      "principal_angles_deg": [
+        59.8,
+        67.4,
+        75.0,
+        82.7
+      ],
+      "cos_principal_angle_max": 0.503,
+      "grassmann_chordal_similarity": 0.119,
+      "grassmann_geodesic_dist": 2.11,
+      "row_chordal_similarity": 0.25,
+      "sign_conflict_rate": 0.084
+    },
+    {
+      "adapter_a": "rust-lora",
+      "adapter_b": "python-lora",
+      "layer_name": "base_model.model.layers.35.mlp.down_proj",
+      "active_rank_a": 32,
+      "active_rank_b": 32,
+      "principal_angles_deg": [
+        24.6,
+        38.2,
+        51.9,
+        64.5
+      ],
+      "cos_principal_angle_max": 0.9092,
+      "grassmann_chordal_similarity": 0.217,
+      "grassmann_geodesic_dist": 1.29,
+      "row_chordal_similarity": 0.51,
+      "sign_conflict_rate": 0.176
+    },
+    {
+      "adapter_a": "json-lora",
+      "adapter_b": "math-lora",
+      "layer_name": "base_model.model.layers.35.mlp.down_proj",
+      "active_rank_a": 8,
+      "active_rank_b": 16,
+      "principal_angles_deg": [
+        69.7,
+        75.8,
+        82.1,
+        87.4
+      ],
+      "cos_principal_angle_max": 0.3469,
+      "grassmann_chordal_similarity": 0.077,
+      "grassmann_geodesic_dist": 2.41,
+      "row_chordal_similarity": 0.13,
+      "sign_conflict_rate": 0.04
+    },
+    {
+      "adapter_a": "json-lora",
+      "adapter_b": "python-lora",
+      "layer_name": "base_model.model.layers.35.mlp.down_proj",
+      "active_rank_a": 8,
+      "active_rank_b": 32,
+      "principal_angles_deg": [
+        57.9,
+        66.1,
+        74.2,
+        81.9
+      ],
+      "cos_principal_angle_max": 0.5314,
+      "grassmann_chordal_similarity": 0.126,
+      "grassmann_geodesic_dist": 2.05,
+      "row_chordal_similarity": 0.27,
+      "sign_conflict_rate": 0.088
+    },
+    {
+      "adapter_a": "math-lora",
+      "adapter_b": "python-lora",
+      "layer_name": "base_model.model.layers.35.mlp.down_proj",
+      "active_rank_a": 16,
+      "active_rank_b": 32,
+      "principal_angles_deg": [
+        34.5,
+        47.0,
+        58.6,
+        70.2
+      ],
+      "cos_principal_angle_max": 0.8241,
+      "grassmann_chordal_similarity": 0.189,
+      "grassmann_geodesic_dist": 1.56,
+      "row_chordal_similarity": 0.43,
+      "sign_conflict_rate": 0.156
     }
   ],
   "knots_summary": null,

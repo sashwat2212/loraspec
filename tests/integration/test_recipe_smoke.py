@@ -185,6 +185,11 @@ def test_export_social_assets_dry_run(tmp_path: Path) -> None:
         assert "http://" not in cleaned_svg and "https://" not in cleaned_svg
         assert png.read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
 
+    svg_roof_text = (social_dir / "roofline_l4_a100.svg").read_text(encoding="utf-8")
+    assert 'stroke-dasharray="10 6"' in svg_roof_text
+    assert 'stroke-dasharray="3 5"' in svg_roof_text
+    assert "A30 (solid)" in svg_roof_text
+
     vid_manifest = record_studio_arena_mp4(
         out_path=social_dir / "molora_arena_60fps.mp4",
         dry_run=True,
@@ -290,6 +295,17 @@ def test_balanced_json_scorer_chatml_and_exact_peft_linear_svd(tmp_path: Path) -
         'println!("{}", q); Ok(()) }'
     )
     assert evaluate_compositional_completion(comp, rust_only) is False
+    comp_strict_json = CompositionalPrompt(
+        prompt_id="comp_strict",
+        domains=("rust", "sql", "json"),
+        prompt="test",
+        required_markers={
+            "rust": ("fn ", "Result<"),
+            "sql": ("SELECT", "FROM", "GROUP BY"),
+            "json": ('"missing_key"',),
+        },
+    )
+    assert evaluate_compositional_completion(comp_strict_json, mixed_code_and_json) is False
 
     # 3. ChatML template formatting with fallback for base/mock tokenizers
     class _ChatTok:
@@ -340,6 +356,41 @@ def test_balanced_json_scorer_chatml_and_exact_peft_linear_svd(tmp_path: Path) -
     )
     # BF16 storage quantization tolerance (~1e-2) vs 1/K^2=0.25x attenuation bug (~0.5+ error)
     assert max_diff < 2e-2
+
+    # Disjoint target_modules scale `peft_linear` by 1/K (len(task_loaded)), not 1/participating
+    from loraspec.inspect.safetensors_reader import LoadedLoRAWeights
+
+    only_layer = next(iter(a1.layer_factors))
+    a1_single = LoadedLoRAWeights(
+        spec=a1.spec.model_copy(
+            update={"layers": [ls for ls in a1.spec.layers if ls.layer_name == only_layer]}
+        ),
+        layer_factors={only_layer: a1.layer_factors[only_layer]},
+    )
+    other_layer = next(ln for ln in a2.layer_factors if ln != only_layer)
+    a2_disjoint = LoadedLoRAWeights(
+        spec=a2.spec.model_copy(
+            update={"layers": [ls for ls in a2.spec.layers if ls.layer_name == other_layer]}
+        ),
+        layer_factors={other_layer: a2.layer_factors[other_layer]},
+    )
+    disjoint_dir = export_static_baseline_adapter(
+        [a1_single, a2_disjoint],
+        out_dir=tmp_path / "lin_disjoint",
+        mode="peft_linear",
+        target_rank=32,
+        ties_density=0.5,
+    )
+    merged_disjoint = load_peft_adapter(disjoint_dir)
+    ad_m, bd_m = merged_disjoint.layer_factors[only_layer]
+    dw_disjoint = matmul_matrices(bd_m, ad_m)
+    dw_half = [[0.5 * a1.spec.scaling * v for v in row] for row in matmul_matrices(b1_l, a1_l)]
+    disjoint_diff = max(
+        abs(x - y)
+        for rm, rh in zip(dw_disjoint, dw_half, strict=True)
+        for x, y in zip(rm, rh, strict=True)
+    )
+    assert disjoint_diff < 2e-2
 
     # 5. CPU checkpoint re-scoring (`rescore_eval_checkpoint`)
     ckpt_file = tmp_path / "eval_progress.jsonl"
