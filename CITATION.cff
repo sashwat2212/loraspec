@@ -7,8 +7,8 @@ authors:
 repository-code: "https://github.com/sashwat2212/loraspec"
 url: "https://pypi.org/project/loraspec/"
 license: Apache-2.0
-version: "0.1.0"
-date-released: "2026-11-26"
+version: "1.0.0"
+date-released: "2026-12-01"
 keywords:
   - lora
   - peft

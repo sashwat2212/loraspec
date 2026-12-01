@@ -43,7 +43,7 @@ jobs:
 | `html-file` | `"loraspec-artifacts/loraspec.html"` | Output path for zero-CDN offline HTML Certification Card. |
 | `upload-sarif` | `"true"` | Upload SARIF 2.1.0 results via `github/codeql-action/upload-sarif@v3`. |
 | `upload-html-artifact` | `"true"` | Upload HTML Certification Card, SARIF, and JSON via `actions/upload-artifact@v4`. |
-| `loraspec-package` | `"loraspec"` | Package spec or local path passed to `uvx --from`. |
+| `loraspec-package` | `"loraspec[spectral]"` | Package spec or local path passed to `uvx --from` (bundled with `numpy>=1.26` BLAS fast-path for `< 10s` 252-layer audits). |
 | `python-version` | `"3.12"` | Python version installed via `astral-sh/setup-uv@v4`. |
 
 ## Outputs

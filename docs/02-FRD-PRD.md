@@ -860,8 +860,8 @@ class KnOTSPreviewResponse(BaseModel):
     findings: list[AuditFinding] = Field(default_factory=list[AuditFinding])
 ```
 
-#### B. Stage 6 Extension Schemas Status
-All domain Pydantic v2 schemas (`AuditReport`, `KnOTSMergeSummary`, `MoLoRARouteTelemetryBatch`, `KernelBenchmarkPoint`, `BenchmarkSuiteSummary`, `KnOTSPreviewRequest`, `KnOTSPreviewResponse`) are promoted and verified in `src/loraspec/core/schemas.py` through Milestone 3 (`v0.3.0`).
+#### B. Stage 6 & Stage 7 Extension Schemas Status
+All domain Pydantic v2 schemas (`AuditReport`, `KnOTSMergeSummary`, `MoLoRARouteTelemetryBatch`, `KernelBenchmarkPoint`, `BenchmarkSuiteSummary`, `KnOTSPreviewRequest`, `KnOTSPreviewResponse`) are promoted, frozen, and AST-verified in `src/loraspec/core/schemas.py` through Stage 7 (`v1.0.0`).
 
 ### 5.2 FastAPI Studio REST, SSE & WebSocket API Contract (M3 / `SDD-04`)
 
