@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 
 from loraspec import __version__
-from loraspec.core.manifest import build_run_manifest
+from loraspec.core.manifest import build_run_manifest, resolve_git_sha
 from loraspec.core.schemas import (
     AuditFinding,
     AuditReport,
@@ -200,3 +200,17 @@ def test_sarif_mixed_external_and_git_repo_adapters(
         "uri"
     ]
     assert uri == "models/rust_lora/adapter_config.json"
+
+
+def test_resolve_git_sha_env_fallback(tmp_path: Path, monkeypatch: object) -> None:
+    import pytest
+
+    mp = monkeypatch
+    assert isinstance(mp, pytest.MonkeyPatch)
+    mp.delenv("LORASPEC_GIT_SHA", raising=False)
+    assert resolve_git_sha(tmp_path) is None
+
+    mp.setenv("LORASPEC_GIT_SHA", "  8f8190b  ")
+    assert resolve_git_sha(tmp_path) == "8f8190b"
+    manifest = build_run_manifest(adapter_sha256s={"sql": "0" * 64}, root_hint=tmp_path)
+    assert manifest.git_sha == "8f8190b"

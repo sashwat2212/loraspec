@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import importlib
+import importlib.util
 import json
 from pathlib import Path
+from typing import Any
 
 from typer.testing import CliRunner
 
@@ -228,6 +231,64 @@ def test_cli_stage6_stubs_exit_deterministically(
 
     syn_bench = runner.invoke(app, ["bench", "--synthetic", "--smoke"])
     assert syn_bench.exit_code == EXIT_PASS, syn_bench.stdout + syn_bench.stderr
+
+    # Custom BudgetConfig rate_table is plumbed into `loraspec bench`
+    tiny_rate_toml = tmp_path / "custom_rate.toml"
+    tiny_rate_toml.write_text(
+        "[budget]\na30_rate_inr_per_hr = 999999.0\nsmoke_cap_inr = 1.0\n",
+        encoding="utf-8",
+    )
+    over_budget = runner.invoke(
+        app,
+        [
+            "bench",
+            "--synthetic",
+            "--smoke",
+            "--hardware",
+            "e2e_a30_24gb",
+            "--config",
+            str(tiny_rate_toml),
+        ],
+    )
+    assert over_budget.exit_code == 3
+
+    # `loraspec serve` forwards --model, --top-k, and --temperature into GatewayState
+    if (
+        importlib.util.find_spec("uvicorn") is not None
+        and importlib.util.find_spec("fastapi") is not None
+    ):
+        uvicorn_mod: Any = importlib.import_module("uvicorn")
+        captured: dict[str, Any] = {}
+
+        def _fake_uvicorn_run(fastapi_app: Any, **kwargs: Any) -> None:
+            captured["app"] = fastapi_app
+            captured["kwargs"] = kwargs
+
+        orig_run = uvicorn_mod.run
+        uvicorn_mod.run = _fake_uvicorn_run
+        try:
+            serve_res = runner.invoke(
+                app,
+                [
+                    "serve",
+                    "--demo-replay",
+                    "--model",
+                    "Qwen/Qwen2.5-3B-Instruct",
+                    "--top-k",
+                    "3",
+                    "--temperature",
+                    "0.05",
+                    "--port",
+                    "18123",
+                ],
+            )
+            assert serve_res.exit_code == EXIT_PASS, serve_res.stdout + serve_res.stderr
+            gw_state: Any = captured["app"].state.gateway_state
+            assert gw_state.model_name == "Qwen/Qwen2.5-3B-Instruct"
+            assert gw_state.default_top_k == 3
+            assert gw_state.default_temperature == 0.05
+        finally:
+            uvicorn_mod.run = orig_run
 
 
 def test_cli_merge_validation_errors(

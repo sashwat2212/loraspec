@@ -48,9 +48,9 @@ inputs:
     required: false
     default: "true"
   loraspec-package:
-    description: "Package spec or local path passed to `uvx --from` (default: 'loraspec')."
+    description: "Package spec or local path passed to `uvx --from` (default: 'loraspec[spectral]')."
     required: false
-    default: "loraspec"
+    default: "loraspec[spectral]"
   python-version:
     description: "Python version installed via astral-sh/setup-uv."
     required: false
@@ -123,7 +123,7 @@ runs:
         ')
 
         cmd=(
-          uvx --from "$LORASPEC_PACKAGE" loraspec audit "${adapter_paths[@]}"
+          uvx --from "$LORASPEC_PACKAGE" --with "numpy>=1.26" loraspec audit "${adapter_paths[@]}"
           --tiers "$LORASPEC_TIERS"
           --fail-on "$LORASPEC_FAIL_ON"
           --out-dir "$LORASPEC_OUT_DIR"

@@ -21,12 +21,21 @@ def test_default_and_valid_config(tmp_path: Path) -> None:
 
     cfg_path = tmp_path / "loraspec.toml"
     cfg_path.write_text(
-        '[project]\nfail_on = "critical"\n\n[budget]\nmax_cost_inr = 1800.0\n',
+        '[project]\nfail_on = "critical"\ndefault_backend = "numpy"\n\n'
+        "[budget]\nmax_cost_inr = 1800.0\na30_rate_inr_per_hr = 99.5\n",
         encoding="utf-8",
     )
     loaded = load_config(cfg_path)
     assert loaded.project.fail_on == Severity.CRITICAL
+    assert loaded.project.default_backend == "numpy"
     assert loaded.budget.max_cost_inr == 1800.0
+    assert loaded.budget.a30_rate_inr_per_hr == 99.5
+    assert loaded.budget.rate_table()["e2e_a30_24gb"] == 99.5
+    assert loaded.budget.rate_table()["e2e_l4_24gb"] == 57.82
+    assert loaded.budget.rate_table()["e2e_a100_80gb"] == 223.02
+
+    example_cfg = load_config(Path(__file__).resolve().parents[2] / "loraspec.toml.example")
+    assert example_cfg.budget.a30_rate_inr_per_hr == 106.20
 
 
 def test_invalid_config_rejects_unknown_fields(tmp_path: Path) -> None:

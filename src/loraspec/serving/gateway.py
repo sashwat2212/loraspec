@@ -56,10 +56,10 @@ class ChatMessageInput(BaseModel):
 
 
 class ChatCompletionRequest(BaseModel):
-    model: str = "loraspec-molora"
+    model: str | None = None
     messages: list[ChatMessageInput] = Field(default_factory=list[ChatMessageInput])
-    top_k: int = Field(default=2, ge=1, le=16)
-    temperature_router: float = Field(default=1.0, gt=0.0)
+    top_k: int | None = Field(default=None, ge=1, le=16)
+    temperature_router: float | None = Field(default=None, gt=0.0)
     stream: bool = True
     replay_id: str | None = None
 
@@ -111,6 +111,9 @@ class GatewayState:
         replay_dir: Path | None = None,
         adapter_paths: list[Path] | None = None,
         benchmark_summary: BenchmarkSuiteSummary | None = None,
+        model_name: str | None = None,
+        default_top_k: int = 2,
+        default_temperature: float = 1.0,
     ) -> None:
         self.demo_replay = demo_replay
         self.replay_dir = replay_dir or resolve_default_replay_dir()
@@ -122,6 +125,9 @@ class GatewayState:
             load_peft_adapter(p) for p in self.mounted_paths
         ]
         self.benchmark_summary = benchmark_summary
+        self.model_name = model_name
+        self.default_top_k = default_top_k
+        self.default_temperature = default_temperature
         self.ws_manager = ConnectionManager()
 
 
@@ -394,11 +400,17 @@ def _resolve_chat_session(payload: ChatCompletionRequest, st: GatewayState) -> R
     if not prompt_text and payload.messages:
         prompt_text = payload.messages[-1].content
 
+    eff_top_k = payload.top_k if payload.top_k is not None else st.default_top_k
+    eff_temp = (
+        payload.temperature_router
+        if payload.temperature_router is not None
+        else st.default_temperature
+    )
     assert st.replay_engine is not None
     return st.replay_engine.build_prompt_session(
         prompt_text,
-        top_k=payload.top_k,
-        temperature=payload.temperature_router,
+        top_k=eff_top_k,
+        temperature=eff_temp,
         replay_id=payload.replay_id,
     )
 
@@ -409,6 +421,7 @@ async def chat_completions(
 ) -> Any:
     st = state or _get_active_state()
     fastapi_mod, _, responses_mod, _, _ = _require_studio_deps()
+    eff_model = payload.model or st.model_name or "loraspec-molora"
 
     if not st.demo_replay or st.replay_engine is None:
         plugin_state = get_registered_plugin_state()
@@ -435,7 +448,7 @@ async def chat_completions(
             "id": completion_id,
             "object": "chat.completion",
             "created": created_ts,
-            "model": payload.model,
+            "model": eff_model,
             "choices": [
                 {
                     "index": 0,
@@ -469,7 +482,7 @@ async def chat_completions(
                 "id": completion_id,
                 "object": "chat.completion.chunk",
                 "created": created_ts,
-                "model": payload.model,
+                "model": eff_model,
                 "choices": [
                     {
                         "index": 0,
@@ -493,7 +506,7 @@ async def chat_completions(
             "id": completion_id,
             "object": "chat.completion.chunk",
             "created": created_ts,
-            "model": payload.model,
+            "model": eff_model,
             "choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}],
         }
         await st.ws_manager.broadcast_json(
@@ -587,6 +600,9 @@ def create_app(
     adapter_paths: list[Path] | None = None,
     benchmark_summary: BenchmarkSuiteSummary | None = None,
     ui_dist_dir: Path | None = None,
+    model_name: str | None = None,
+    default_top_k: int = 2,
+    default_temperature: float = 1.0,
 ) -> Any:
     """Create configured FastAPI Studio Gateway serving REST, SSE, WebSocket & built SPA."""
     global _default_state
@@ -603,6 +619,9 @@ def create_app(
         replay_dir=replay_dir,
         adapter_paths=adapter_paths,
         benchmark_summary=benchmark_summary,
+        model_name=model_name,
+        default_top_k=default_top_k,
+        default_temperature=default_temperature,
     )
     _default_state = state
 

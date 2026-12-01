@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import importlib
 import importlib.util
+import os
 import platform
 import subprocess
 import uuid
@@ -26,7 +27,8 @@ def sha256_file(path: Path) -> str:
 
 
 def resolve_git_sha(cwd: Path) -> str | None:
-    """Return short HEAD git SHA if inside a git repository, else None."""
+    """Return short HEAD git SHA inside a git checkout, falling back to `LORASPEC_GIT_SHA`."""
+    env_fallback = os.environ.get("LORASPEC_GIT_SHA", "").strip() or None
     try:
         proc = subprocess.run(
             ["git", "rev-parse", "--short", "HEAD"],
@@ -37,11 +39,11 @@ def resolve_git_sha(cwd: Path) -> str | None:
             check=False,
         )
     except OSError:
-        return None
+        return env_fallback
     if proc.returncode != 0:
-        return None
+        return env_fallback
     sha = proc.stdout.strip()
-    return sha or None
+    return sha or env_fallback
 
 
 def detect_accelerator_backend() -> str:

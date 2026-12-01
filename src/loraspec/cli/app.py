@@ -24,6 +24,7 @@ from loraspec.auditor.grading import (
     synthesize_recommendations,
 )
 from loraspec.auditor.probes import run_spectral_and_collision_audit
+from loraspec.core.budget import GpuBudgetGuard
 from loraspec.core.config import load_config, resolve_math_backend
 from loraspec.core.errors import (
     EXIT_AUDIT_FAIL,
@@ -668,6 +669,12 @@ def bench(
             if gks_adapter is not None
             else None
         )
+        budget_guard = GpuBudgetGuard(
+            max_cost_inr=float(resolved_max_cost),
+            smoke=smoke,
+            smoke_cap_inr=float(cfg.budget.smoke_cap_inr),
+            rate_table_inr_per_hr=cfg.budget.rate_table(),
+        )
 
         summary = run_kernel_parity_and_roofline_bench(
             loaded_adapters=None if synthetic else loaded_list,
@@ -686,6 +693,7 @@ def bench(
             out_dir=out_dir,
             seed=resolved_seed,
             cli_args=sys.argv[1:],
+            budget_guard=budget_guard,
         )
     except LoraspecError as exc:
         typer.echo(f"Error: {exc}", err=True)
@@ -755,7 +763,6 @@ def serve(
     ] = None,
 ) -> None:
     """Launch FastAPI gateway + WebSocket telemetry + React 19 Studio."""
-    _ = model
     try:
         cfg = load_config(config)
         resolved_host = host if host is not None else cfg.studio.host
@@ -795,6 +802,9 @@ def serve(
             demo_replay=resolved_demo,
             replay_dir=replay_dir,
             adapter_paths=adapters,
+            model_name=model,
+            default_top_k=resolved_top_k,
+            default_temperature=resolved_temp,
         )
     except LoraspecError as exc:
         typer.echo(f"Error: {exc}", err=True)

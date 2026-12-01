@@ -30,9 +30,9 @@ class _StrictModel(BaseModel):
 
 class ProjectConfig(_StrictModel):
     fail_on: Severity = Severity.HIGH
-    default_backend: Literal["auto", "triton_cuda", "torch_mps", "torch_cpu", "pure_python"] = (
-        "auto"
-    )
+    default_backend: Literal[
+        "auto", "triton_cuda", "torch_mps", "torch_cpu", "numpy", "pure_python"
+    ] = "auto"
 
 
 class AuditConfig(_StrictModel):
@@ -72,7 +72,19 @@ class BudgetConfig(_StrictModel):
     max_cost_inr: float = Field(default=2500.0, ge=0.0, le=3000.0)
     smoke_cap_inr: float = Field(default=10.0, gt=0.0, le=50.0)
     l4_rate_inr_per_hr: float = Field(default=57.82, ge=0.0)
+    a30_rate_inr_per_hr: float = Field(default=106.20, ge=0.0)
     a100_rate_inr_per_hr: float = Field(default=223.02, ge=0.0)
+
+    def rate_table(self) -> dict[str, float]:
+        """Return hardware profile to GST-inclusive INR/hr map for `GpuBudgetGuard`."""
+        return {
+            "local_cpu": 0.0,
+            "local_mps": 0.0,
+            "demo_replay": 0.0,
+            "e2e_l4_24gb": self.l4_rate_inr_per_hr,
+            "e2e_a30_24gb": self.a30_rate_inr_per_hr,
+            "e2e_a100_80gb": self.a100_rate_inr_per_hr,
+        }
 
 
 class StudioConfig(_StrictModel):

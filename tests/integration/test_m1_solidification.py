@@ -795,8 +795,10 @@ def test_action_yml_paths_and_adapter_paths_alias_shell_logic() -> None:
     action_data = yaml.safe_load((repo_root / "action.yml").read_text(encoding="utf-8"))
     assert "paths" in action_data["inputs"]
     assert "adapter-paths" in action_data["inputs"]
+    assert action_data["inputs"]["loraspec-package"]["default"] == "loraspec[spectral]"
 
     run_script: str = action_data["runs"]["steps"][1]["run"]
+    assert '--with "numpy>=1.26"' in run_script
     match = re.search(r"python3 -c '(\n.*?)'\)", run_script, flags=re.DOTALL)
     assert match is not None, "Could not locate python3 -c path parser in action.yml"
     py_snippet = match.group(1)
