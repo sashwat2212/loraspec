@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import importlib.resources
 import json
 import math
 import os
@@ -62,15 +63,26 @@ def resolve_default_replay_dir() -> Path:
     if env_dir:
         return Path(env_dir)
 
+    pkg_bundled = Path(__file__).resolve().parents[1] / "_bundled" / "demo_replays"
     candidates = [
         Path.cwd() / "assets" / "demo_replays",
         Path(__file__).resolve().parents[3] / "assets" / "demo_replays",
+        pkg_bundled,
         Path("/app/assets/demo_replays"),
     ]
     for cand in candidates:
         if cand.is_dir():
             return cand
-    return candidates[1]
+
+    try:
+        res_dir = Path(
+            str(importlib.resources.files("loraspec").joinpath("_bundled", "demo_replays"))
+        )
+        if res_dir.is_dir():
+            return res_dir
+    except Exception:
+        pass
+    return pkg_bundled
 
 
 def load_replay_trace(trace_path: Path) -> list[ReplaySession]:
@@ -358,10 +370,17 @@ class DemoReplayEngine:
 
     def preview_knots_replay(self, req: KnOTSPreviewRequest) -> KnOTSPreviewResponse:
         """Compute deterministic KnOTS preview metrics over bundled replay spectral statistics."""
-        adapter_ids = [
-            p.split(":", maxsplit=1)[1] if p.startswith("replay:") else Path(p).name
-            for p in req.adapter_paths
-        ]
+        adapter_ids: list[str] = []
+        for p in req.adapter_paths:
+            if p == "@replay":
+                adapter_ids.append("replay-fleet")
+            elif p.startswith("replay:"):
+                suffix = p.split(":", maxsplit=1)[1].strip()
+                if not suffix or "/" in suffix or "\\" in suffix or ".." in suffix:
+                    raise ConfigError(f"Invalid virtual replay identifier '{p}'.")
+                adapter_ids.append(suffix)
+            else:
+                adapter_ids.append(Path(p).name)
         if len(adapter_ids) < 2:
             raise ConfigError("At least 2 adapter paths are required for KnOTS preview.")
 

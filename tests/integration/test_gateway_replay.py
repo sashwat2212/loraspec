@@ -281,3 +281,257 @@ def test_spa_static_serving_and_zero_xss_sinks(tmp_path: Path) -> None:
         built_client = TestClient(create_app(demo_replay=True, ui_dist_dir=built_index.parent))
         r_built = built_client.get("/")
         assert r_built.status_code == 200
+
+
+def test_public_demo_lock_and_allowed_adapter_root_guards(tmp_path: Path) -> None:
+    """Verify LORASPEC_PUBLIC_DEMO_LOCK and LORASPEC_ALLOWED_ADAPTER_ROOT block path probing."""
+    pytest.importorskip("fastapi")
+    testclient_mod: Any = pytest.importorskip("fastapi.testclient")
+    TestClient = testclient_mod.TestClient
+
+    from loraspec.serving.gateway import create_app
+
+    allowed_dir = tmp_path / "allowed"
+    outside_dir = tmp_path / "outside"
+    p_a, p_b = _create_peft_pair(allowed_dir)
+    out_a, _ = _create_peft_pair(outside_dir)
+
+    # 1. Public demo lock blocks filesystem paths with HTTP 403 while allowing @replay & replay:*
+    locked_client = TestClient(create_app(demo_replay=True, public_demo_lock=True))
+    assert locked_client.get("/health").json()["public_demo_lock"] is True
+    assert (
+        locked_client.post("/api/v1/audit", json={"adapter_paths": ["@replay"]}).status_code == 200
+    )
+    assert (
+        locked_client.post(
+            "/api/v1/audit", json={"adapter_paths": ["replay:sql-lora", "replay:rust-lora"]}
+        ).status_code
+        == 200
+    )
+    assert (
+        locked_client.post("/api/v1/audit", json={"adapter_paths": ["replay:"]}).status_code == 400
+    )
+    assert (
+        locked_client.post(
+            "/api/v1/audit", json={"adapter_paths": ["replay:../etc/passwd"]}
+        ).status_code
+        == 400
+    )
+    assert (
+        locked_client.post(
+            "/api/v1/audit", json={"adapter_paths": ["@replay", "/etc/passwd"]}
+        ).status_code
+        == 403
+    )
+    assert (
+        locked_client.post("/api/v1/audit", json={"adapter_paths": [str(p_a)]}).status_code == 403
+    )
+    assert (
+        locked_client.post(
+            "/api/v1/knots/preview",
+            json={"adapter_paths": ["replay:sql-lora", "replay:rust-lora"], "target_rank": 16},
+        ).status_code
+        == 200
+    )
+    assert (
+        locked_client.post(
+            "/api/v1/knots/preview",
+            json={"adapter_paths": ["replay:", "replay:rust-lora"], "target_rank": 16},
+        ).status_code
+        == 400
+    )
+    assert (
+        locked_client.post(
+            "/api/v1/knots/preview",
+            json={"adapter_paths": ["replay:sql-lora", "/etc/passwd"], "target_rank": 16},
+        ).status_code
+        == 403
+    )
+    assert (
+        locked_client.post(
+            "/api/v1/knots/preview",
+            json={"adapter_paths": [str(p_a), str(p_b)], "target_rank": 8},
+        ).status_code
+        == 403
+    )
+    assert (
+        locked_client.post(
+            "/api/v1/knots/preview",
+            json={
+                "adapter_paths": ["replay:sql-lora", "replay:rust-lora"],
+                "use_gks": True,
+                "gks_adapter_path": "/etc/passwd",
+            },
+        ).status_code
+        == 403
+    )
+
+    # 2. Allowed root permits subpaths and blocks sibling / traversal / symlink escapes (HTTP 403)
+    rooted_client = TestClient(
+        create_app(demo_replay=True, public_demo_lock=False, allowed_adapter_root=allowed_dir)
+    )
+    assert (
+        rooted_client.post(
+            "/api/v1/audit",
+            json={"adapter_paths": [str(p_a), str(p_b)]},
+        ).status_code
+        == 200
+    )
+    assert (
+        rooted_client.post(
+            "/api/v1/audit",
+            json={"adapter_paths": ["@replay", str(p_a)]},
+        ).status_code
+        == 400
+    )
+    traversal = str(allowed_dir / ".." / "outside" / out_a.name)
+    assert (
+        rooted_client.post(
+            "/api/v1/audit",
+            json={"adapter_paths": [traversal]},
+        ).status_code
+        == 403
+    )
+    symlink_escape = allowed_dir / "escape_link"
+    symlink_escape.symlink_to(out_a, target_is_directory=True)
+    assert (
+        rooted_client.post(
+            "/api/v1/audit",
+            json={"adapter_paths": [str(symlink_escape)]},
+        ).status_code
+        == 403
+    )
+    assert (
+        rooted_client.post(
+            "/api/v1/knots/preview",
+            json={"adapter_paths": [str(p_a), str(symlink_escape)], "target_rank": 8},
+        ).status_code
+        == 403
+    )
+    assert (
+        rooted_client.post(
+            "/api/v1/knots/preview",
+            json={"adapter_paths": [str(p_a), str(out_a)], "target_rank": 8},
+        ).status_code
+        == 403
+    )
+
+
+def test_dockerfile_copy_order_supports_hatch_force_include() -> None:
+    """Ensure both Dockerfile and Dockerfile.gpu COPY assets/ before `pip install`."""
+    repo_root = Path(__file__).resolve().parents[2]
+    for df_name in ("Dockerfile", "Dockerfile.gpu"):
+        df_text = (repo_root / df_name).read_text(encoding="utf-8")
+        copy_assets_idx = df_text.find("COPY assets/ ./assets/")
+        pip_install_idx = df_text.find('pip install --no-cache-dir ".[')
+        assert copy_assets_idx != -1, f"Missing COPY assets/ in {df_name}"
+        assert pip_install_idx != -1, f"Missing local package pip install in {df_name}"
+        assert copy_assets_idx < pip_install_idx, (
+            f"{df_name} runs `pip install` before `COPY assets/ ./assets/`"
+        )
+
+
+def test_live_pytorch_chat_completions_when_demo_replay_false(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Verify DEMO_REPLAY=false live PyTorch/HF MoLoRA SSE & JSON inference."""
+    pytest.importorskip("fastapi")
+    torch_mod: Any = pytest.importorskip("torch")
+    testclient_mod: Any = pytest.importorskip("fastapi.testclient")
+    TestClient = testclient_mod.TestClient
+
+    from loraspec.serving.gateway import create_app
+
+    p_a, p_b = _create_peft_pair(tmp_path)
+    monkeypatch.setenv("LORASPEC_ADAPTERS", f"{p_a},{p_b}")
+
+    class _MiniOutput:
+        def __init__(self, logits: Any) -> None:
+            self.logits = logits
+            self.past_key_values = None
+
+    class _MiniAttn(torch_mod.nn.Module):
+        def __init__(self) -> None:
+            torch_mod.nn.Module.__init__(self)
+            self.q_proj = torch_mod.nn.Linear(32, 32, bias=False)
+
+        def forward(self, x: Any) -> Any:
+            return self.q_proj(x)
+
+    class _MiniBlock(torch_mod.nn.Module):
+        def __init__(self) -> None:
+            torch_mod.nn.Module.__init__(self)
+            self.self_attn = _MiniAttn()
+
+        def forward(self, x: Any) -> Any:
+            return self.self_attn(x)
+
+    class _MiniCausalLM(torch_mod.nn.Module):
+        def __init__(self) -> None:
+            torch_mod.nn.Module.__init__(self)
+            self.embed = torch_mod.nn.Embedding(16, 32)
+            self.layers = torch_mod.nn.ModuleList([_MiniBlock()])
+            self.lm_head = torch_mod.nn.Linear(32, 16, bias=False)
+
+        def forward(self, input_ids: Any, **kwargs: Any) -> _MiniOutput:
+            _ = kwargs
+            h = self.embed(input_ids)
+            h = self.layers[0](h)
+            logits = self.lm_head(h)
+            seq_len = int(input_ids.shape[1])
+            logits[:, -1, :] = -10.0
+            # Emit tokens 3, 4, then EOS token 2
+            next_id = 3 if seq_len <= 3 else (4 if seq_len == 4 else 2)
+            logits[:, -1, next_id] = 10.0
+            return _MiniOutput(logits)
+
+    class _MiniTokenizer:
+        eos_token_id = 2
+
+        def __call__(self, text: str, return_tensors: str = "pt") -> dict[str, Any]:
+            _ = text, return_tensors
+            return {"input_ids": torch_mod.tensor([[1, 5, 6]], dtype=torch_mod.long)}
+
+        def decode(self, ids: list[int], skip_special_tokens: bool = False) -> str:
+            _ = skip_special_tokens
+            vocab = {3: "SELECT ", 4: "1;"}
+            return "".join(vocab.get(i, "") for i in ids)
+
+    live_app = create_app(
+        demo_replay=False,
+        model_name="mini-qwen",
+        live_model=_MiniCausalLM(),
+        live_tokenizer=_MiniTokenizer(),
+    )
+    client = TestClient(live_app)
+
+    non_stream = client.post(
+        "/v1/chat/completions",
+        json={
+            "messages": [{"role": "user", "content": "SELECT 1"}],
+            "stream": False,
+            "max_tokens": 6,
+        },
+    )
+    assert non_stream.status_code == 200
+    body = non_stream.json()
+    assert body["choices"][0]["message"]["content"] == "SELECT 1;"
+    assert len(body["loraspec_routing"]) == 2
+
+    with client.stream(
+        "POST",
+        "/v1/chat/completions",
+        json={
+            "messages": [{"role": "user", "content": "SELECT 1"}],
+            "stream": True,
+            "max_tokens": 6,
+        },
+    ) as sse_resp:
+        assert sse_resp.status_code == 200
+        lines = [ln for ln in sse_resp.iter_lines() if ln.startswith("data: ")]
+    assert lines[-1] == "data: [DONE]"
+    chunks = [json.loads(ln.removeprefix("data: ")) for ln in lines[:-1]]
+    routed = [c for c in chunks if "loraspec_routing" in c]
+    assert len(routed) == 2
+    assert "".join(c["choices"][0]["delta"]["content"] for c in routed) == "SELECT 1;"

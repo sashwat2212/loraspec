@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import contextlib
+import functools
 import importlib
-import importlib.util
 import json
+import logging
 import os
 import re
 import threading
@@ -386,7 +388,7 @@ def wrap_model_with_molora(
     dtype: Any = None,
 ) -> tuple[list[str], TelemetryRingBuffer]:
     """Attach `MoLoRALinearAdapter` wrappers to matching linear projections on `model`."""
-    buf = ring_buffer or TelemetryRingBuffer()
+    buf = ring_buffer if ring_buffer is not None else TelemetryRingBuffer()
     wrapped: list[str] = []
     probe_set = set(probe_layers) if probe_layers is not None else None
     torch_mod = optional_torch()
@@ -501,7 +503,7 @@ def unwrap_model_molora(model: Any) -> int:
     return restored
 
 
-@dataclass(frozen=True)
+@dataclass
 class RegisteredPluginState:
     """Resolved runtime descriptor created by `loraspec.serving.vllm_plugin:register`."""
 
@@ -513,8 +515,10 @@ class RegisteredPluginState:
     temperature: float
     backend: str
     vllm_hook_attached: bool
+    wrapped_layers: tuple[str, ...] = ()
 
 
+_LOGGER = logging.getLogger(__name__)
 _active_plugin_state: RegisteredPluginState | None = None
 
 
@@ -527,7 +531,8 @@ def reset_plugin_state() -> None:
     _active_plugin_state = None
 
 
-def _parse_adapter_env(raw_adapters: str) -> list[Path]:
+def parse_adapter_env(raw_adapters: str) -> list[Path]:
+    """Parse `LORASPEC_ADAPTERS` from CSV paths, inline JSON array, or a JSON manifest file."""
     text = raw_adapters.strip()
     if not text:
         raise ConfigError(
@@ -572,6 +577,111 @@ def _parse_adapter_env(raw_adapters: str) -> list[Path]:
     return parts
 
 
+def _infer_model_device_and_dtype(model_obj: Any) -> tuple[Any, str | None]:
+    torch_mod = optional_torch()
+    if torch_mod is None or not callable(getattr(model_obj, "parameters", None)):
+        return None, None
+    try:
+        first_param = next(iter(model_obj.parameters()), None)
+    except Exception:
+        return None, None
+    if first_param is None:
+        return None, None
+    dev = getattr(first_param, "device", None)
+    dt = getattr(first_param, "dtype", None)
+    dt_str: str | None = None
+    if dt is not None:
+        dt_name = str(dt).lower()
+        if "bfloat16" in dt_name:
+            dt_str = "bf16"
+        elif "float16" in dt_name or "half" in dt_name:
+            dt_str = "fp16"
+        elif "float32" in dt_name:
+            dt_str = "fp32"
+    return dev, dt_str
+
+
+def _apply_molora_to_loaded_model(candidate_model: Any) -> None:
+    state = _active_plugin_state
+    if state is None or not state.enabled or candidate_model is None:
+        return
+    if getattr(candidate_model, "_loraspec_molora_wrapped", False):
+        return
+    try:
+        dev, dt_str = _infer_model_device_and_dtype(candidate_model)
+        dispatch_backend: DispatchBackend = (
+            "triton_cuda" if state.backend == "triton_cuda" else "auto"
+        )
+        wrapped, _ = wrap_model_with_molora(
+            candidate_model,
+            state.bank,
+            top_k=state.top_k,
+            temperature=state.temperature,
+            ring_buffer=state.ring_buffer,
+            backend=dispatch_backend,
+            device=dev,
+            dtype=dt_str,
+        )
+        if wrapped:
+            with contextlib.suppress(Exception):
+                candidate_model._loraspec_molora_wrapped = True
+            state.wrapped_layers = tuple(wrapped)
+    except Exception as exc:
+        _LOGGER.warning("loraspec vLLM post-load wrapper skipped gracefully: %s", exc)
+
+
+def _hook_load_model_method(target_cls: Any) -> bool:
+    orig_fn = getattr(target_cls, "load_model", None)
+    if not callable(orig_fn):
+        return False
+    if getattr(orig_fn, "_loraspec_is_hook", False):
+        return True
+
+    @functools.wraps(orig_fn)
+    def _wrapped_load_model(self: Any, *args: Any, **kwargs: Any) -> Any:
+        result = orig_fn(self, *args, **kwargs)
+        model_obj = result if result is not None else getattr(self, "model", None)
+        _apply_molora_to_loaded_model(model_obj)
+        return result
+
+    _wrapped_load_model._loraspec_is_hook = True  # type: ignore[attr-defined]
+    try:
+        target_cls.load_model = _wrapped_load_model
+        return True
+    except Exception:
+        return False
+
+
+def _attach_vllm_lifecycle_hooks() -> bool:
+    """Attach defensive post-model-load hooks across vLLM V0/V1 loader & runner classes."""
+    hook_targets: tuple[tuple[str, str], ...] = (
+        ("vllm.model_executor.model_loader.loader", "DefaultModelLoader"),
+        ("vllm.model_executor.model_loader.base_loader", "BaseModelLoader"),
+        ("vllm.model_executor.model_loader", "BaseModelLoader"),
+        ("vllm.model_executor.model_loader", "DefaultModelLoader"),
+        ("vllm.v1.worker.gpu_model_runner", "GPUModelRunner"),
+        ("vllm.worker.model_runner", "ModelRunner"),
+    )
+    attached = False
+    has_vllm_root = False
+    try:
+        _ = importlib.import_module("vllm")
+        has_vllm_root = True
+    except Exception:
+        return False
+
+    for mod_name, cls_name in hook_targets:
+        try:
+            mod = importlib.import_module(mod_name)
+            cls = getattr(mod, cls_name, None)
+            if cls is not None and _hook_load_model_method(cls):
+                attached = True
+        except Exception:
+            continue
+
+    return attached or has_vllm_root
+
+
 def register(*, force_reset: bool = False) -> RegisteredPluginState | None:
     """Entry point for `vllm.general_plugins` (`loraspec_molora`). No-op unless enabled."""
     global _active_plugin_state
@@ -581,7 +691,7 @@ def register(*, force_reset: bool = False) -> RegisteredPluginState | None:
     if os.environ.get("LORASPEC_MOLORA_ENABLE", "0").strip() != "1":
         return None
 
-    adapter_paths = _parse_adapter_env(os.environ.get("LORASPEC_ADAPTERS", ""))
+    adapter_paths = parse_adapter_env(os.environ.get("LORASPEC_ADAPTERS", ""))
     top_k_raw = int(os.environ.get("LORASPEC_MOLORA_TOP_K", "2"))
     temp_raw = float(os.environ.get("LORASPEC_MOLORA_TEMPERATURE", "1.0"))
     ring_cap = int(os.environ.get("LORASPEC_TELEMETRY_CAPACITY", "4096"))
@@ -604,14 +714,6 @@ def register(*, force_reset: bool = False) -> RegisteredPluginState | None:
         ) from exc
 
     ring = TelemetryRingBuffer(capacity=ring_cap)
-    vllm_attached = False
-    if importlib.util.find_spec("vllm") is not None:
-        try:
-            _ = importlib.import_module("vllm")
-            vllm_attached = True
-        except Exception:
-            vllm_attached = False
-
     backend_name = "triton_cuda" if has_triton_cuda() else "torch_reference"
     state = RegisteredPluginState(
         enabled=True,
@@ -621,7 +723,8 @@ def register(*, force_reset: bool = False) -> RegisteredPluginState | None:
         top_k=top_k_raw,
         temperature=temp_raw,
         backend=backend_name,
-        vllm_hook_attached=vllm_attached,
+        vllm_hook_attached=False,
     )
     _active_plugin_state = state
+    state.vllm_hook_attached = _attach_vllm_lifecycle_hooks()
     return state

@@ -7,6 +7,7 @@ services:
       - "127.0.0.1:8000:8000"
     environment:
       DEMO_REPLAY: "true"
+      LORASPEC_PUBLIC_DEMO_LOCK: "${LORASPEC_PUBLIC_DEMO_LOCK:-true}"
       LORASPEC_UI_DIST: /app/ui/dist
       LORASPEC_REPLAY_DIR: /app/assets/demo_replays
     healthcheck:
@@ -26,12 +27,15 @@ services:
     profiles: ["gpu"]
     build:
       context: .
-      dockerfile: Dockerfile
+      dockerfile: Dockerfile.gpu
     ports:
       - "127.0.0.1:8001:8000"
     environment:
       DEMO_REPLAY: "false"
       LORASPEC_MOLORA_ENABLE: "1"
+      LORASPEC_ADAPTERS: "${LORASPEC_ADAPTERS:-}"
+      LORASPEC_LIVE_MODEL: "${LORASPEC_LIVE_MODEL:-Qwen/Qwen2.5-3B-Instruct}"
+      LORASPEC_ALLOWED_ADAPTER_ROOT: "${LORASPEC_ALLOWED_ADAPTER_ROOT:-/adapters}"
       LORASPEC_UI_DIST: /app/ui/dist
     deploy:
       resources:

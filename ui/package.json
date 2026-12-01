@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && vite build && node -e \"const fs=require('fs'),p=require('path');const dst=p.resolve('..','src','loraspec','_bundled','ui_dist');fs.rmSync(dst,{recursive:true,force:true});fs.cpSync(p.resolve('dist'),dst,{recursive:true});\"",
     "preview": "vite preview --host 127.0.0.1 --port 4173",
     "test:e2e": "playwright test"
   },

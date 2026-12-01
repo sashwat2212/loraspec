@@ -780,10 +780,17 @@ def serve(
 
         if not resolved_demo:
             has_vllm = importlib.util.find_spec("vllm") is not None
-            if not has_vllm or detect_accelerator_backend() != "triton_cuda":
+            has_local_hf = (
+                importlib.util.find_spec("torch") is not None
+                and importlib.util.find_spec("transformers") is not None
+                and bool(adapters or os.environ.get("LORASPEC_ADAPTERS", "").strip())
+                and bool(model or os.environ.get("LORASPEC_LIVE_MODEL", "").strip())
+            )
+            if not has_local_hf and (not has_vllm or detect_accelerator_backend() != "triton_cuda"):
                 raise RuntimeExecutionError(
-                    "Live `loraspec serve --no-demo-replay` requires NVIDIA CUDA + Triton + vLLM. "
-                    "Pass `--demo-replay` to serve verified L4/A100 telemetry traces at ₹0."
+                    "Live `loraspec serve --no-demo-replay` requires either NVIDIA CUDA + Triton + "
+                    "vLLM or PyTorch + Transformers with `--model` and `--adapters`. "
+                    "Pass `--demo-replay` to serve verified L4/A30/A100 telemetry traces at ₹0."
                 )
 
         if (

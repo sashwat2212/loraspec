@@ -9,18 +9,21 @@ RUN npm run build
 FROM python:3.12-slim AS runtime
 WORKDIR /app
 
+ARG LORASPEC_GIT_SHA=""
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
+    LORASPEC_GIT_SHA=${LORASPEC_GIT_SHA} \
     DEMO_REPLAY=true \
+    LORASPEC_PUBLIC_DEMO_LOCK=true \
     LORASPEC_UI_DIST=/app/ui/dist \
     LORASPEC_REPLAY_DIR=/app/assets/demo_replays
 
 COPY pyproject.toml README.md LICENSE ./
 COPY src/ ./src/
-RUN pip install --no-cache-dir --upgrade pip && pip install --no-cache-dir ".[studio,spectral]"
-
 COPY assets/ ./assets/
 COPY --from=ui-builder /app/ui/dist ./ui/dist/
+COPY --from=ui-builder /app/ui/dist ./src/loraspec/_bundled/ui_dist/
+RUN pip install --no-cache-dir --upgrade pip && pip install --no-cache-dir ".[studio,spectral]"
 
 EXPOSE 8000
 

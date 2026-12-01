@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import importlib
 import importlib.util
 import json
@@ -12,7 +13,7 @@ import time
 import uuid
 from collections.abc import AsyncIterator
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any, Literal, cast
 
 from pydantic import BaseModel, Field
 
@@ -31,9 +32,11 @@ from loraspec.core.schemas import (
     BenchmarkSuiteSummary,
     KnOTSPreviewRequest,
     LoRAAdapterSpec,
+    MoLoRARouteTelemetry,
     Severity,
 )
 from loraspec.inspect.safetensors_reader import LoadedLoRAWeights, load_peft_adapter
+from loraspec.kernels.router import ArrowPrototypeBank, extract_arrow_prototypes
 from loraspec.serving.demo_replay import (
     DemoReplayEngine,
     ReplaySession,
@@ -41,7 +44,14 @@ from loraspec.serving.demo_replay import (
     resolve_default_replay_dir,
     stream_replay_frames,
 )
-from loraspec.serving.vllm_plugin import get_registered_plugin_state
+from loraspec.serving.vllm_plugin import (
+    MoLoRALinearAdapter,
+    TelemetryRingBuffer,
+    get_registered_plugin_state,
+    parse_adapter_env,
+    unwrap_model_molora,
+    wrap_model_with_molora,
+)
 
 
 class AuditRequestPayload(BaseModel):
@@ -60,6 +70,7 @@ class ChatCompletionRequest(BaseModel):
     messages: list[ChatMessageInput] = Field(default_factory=list[ChatMessageInput])
     top_k: int | None = Field(default=None, ge=1, le=16)
     temperature_router: float | None = Field(default=None, gt=0.0)
+    max_tokens: int | None = Field(default=None, ge=1, le=2048)
     stream: bool = True
     replay_id: str | None = None
 
@@ -101,6 +112,13 @@ class ConnectionManager:
                     self._connections.discard(ws)
 
 
+def _env_flag(name: str, *, default: bool = False) -> bool:
+    raw = os.environ.get(name)
+    if raw is None:
+        return default
+    return raw.strip().lower() in {"1", "true", "yes", "on"}
+
+
 class GatewayState:
     """Holds gateway runtime state across REST, SSE, and WebSocket endpoints."""
 
@@ -114,20 +132,46 @@ class GatewayState:
         model_name: str | None = None,
         default_top_k: int = 2,
         default_temperature: float = 1.0,
+        public_demo_lock: bool | None = None,
+        allowed_adapter_root: Path | None = None,
+        live_model: Any = None,
+        live_tokenizer: Any = None,
     ) -> None:
         self.demo_replay = demo_replay
         self.replay_dir = replay_dir or resolve_default_replay_dir()
         self.replay_engine: DemoReplayEngine | None = (
             DemoReplayEngine(self.replay_dir) if demo_replay else None
         )
-        self.mounted_paths: list[Path] = list(adapter_paths) if adapter_paths else []
+        resolved_paths: list[Path] = list(adapter_paths) if adapter_paths else []
+        if not resolved_paths and not demo_replay:
+            env_adapters = os.environ.get("LORASPEC_ADAPTERS", "").strip()
+            if env_adapters:
+                resolved_paths = parse_adapter_env(env_adapters)
+        self.mounted_paths: list[Path] = resolved_paths
         self.mounted_loaded: list[LoadedLoRAWeights] = [
             load_peft_adapter(p) for p in self.mounted_paths
         ]
         self.benchmark_summary = benchmark_summary
-        self.model_name = model_name
+        env_model = os.environ.get("LORASPEC_LIVE_MODEL", "").strip() or None
+        self.model_name = model_name or env_model
         self.default_top_k = default_top_k
         self.default_temperature = default_temperature
+        self.public_demo_lock: bool = (
+            public_demo_lock
+            if public_demo_lock is not None
+            else _env_flag("LORASPEC_PUBLIC_DEMO_LOCK", default=False)
+        )
+        env_allowed_root = os.environ.get("LORASPEC_ALLOWED_ADAPTER_ROOT", "").strip()
+        self.allowed_adapter_root: Path | None = (
+            allowed_adapter_root.resolve()
+            if allowed_adapter_root is not None
+            else (Path(env_allowed_root).resolve() if env_allowed_root else None)
+        )
+        self.live_model: Any = live_model
+        self.live_tokenizer: Any = live_tokenizer
+        self.live_bank: ArrowPrototypeBank | None = None
+        self.live_ring_buffer: TelemetryRingBuffer = TelemetryRingBuffer()
+        self.live_lock = asyncio.Lock()
         self.ws_manager = ConnectionManager()
 
 
@@ -190,10 +234,61 @@ async def health(state: GatewayState | None = None) -> dict[str, Any]:
     return {
         "status": "ok",
         "demo_replay": st.demo_replay,
+        "public_demo_lock": st.public_demo_lock,
         "backend": backend,
         "loaded_adapters": adapters_count,
         "version": __version__,
     }
+
+
+def _is_virtual_replay_spec(raw_path: str) -> bool:
+    stripped = raw_path.strip()
+    return stripped == "@replay" or stripped.startswith("replay:")
+
+
+def _validate_virtual_replay_spec(raw_path: str, fastapi_mod: Any) -> str:
+    stripped = raw_path.strip()
+    if "\x00" in raw_path:
+        raise fastapi_mod.HTTPException(status_code=400, detail="Invalid adapter path.")
+    if stripped == "@replay":
+        return "@replay"
+    if stripped.startswith("replay:"):
+        suffix = stripped.split(":", maxsplit=1)[1].strip()
+        if not suffix or "/" in suffix or "\\" in suffix or ".." in suffix:
+            raise fastapi_mod.HTTPException(
+                status_code=400,
+                detail=f"Invalid virtual replay identifier '{raw_path}'.",
+            )
+        return f"replay:{suffix}"
+    raise fastapi_mod.HTTPException(
+        status_code=400,
+        detail=f"Invalid virtual replay identifier '{raw_path}'.",
+    )
+
+
+def _validate_filesystem_adapter_path(
+    raw_path: str,
+    st: GatewayState,
+    fastapi_mod: Any,
+) -> Path:
+    """Guard server filesystem adapter paths against probing and root traversal."""
+    if "\x00" in raw_path or not raw_path.strip():
+        raise fastapi_mod.HTTPException(status_code=400, detail="Invalid adapter path.")
+    if st.public_demo_lock:
+        raise fastapi_mod.HTTPException(
+            status_code=403,
+            detail=(
+                "Filesystem adapter paths are disabled when LORASPEC_PUBLIC_DEMO_LOCK=true. "
+                "Use '@replay' or 'replay:<adapter>' virtual identifiers."
+            ),
+        )
+    resolved = Path(raw_path).resolve()
+    if st.allowed_adapter_root is not None and not resolved.is_relative_to(st.allowed_adapter_root):
+        raise fastapi_mod.HTTPException(
+            status_code=403,
+            detail=(f"Adapter path '{raw_path}' resolves outside LORASPEC_ALLOWED_ADAPTER_ROOT."),
+        )
+    return resolved
 
 
 async def list_adapters(state: GatewayState | None = None) -> list[dict[str, Any]]:
@@ -257,8 +352,28 @@ async def run_audit_endpoint(
             status_code=400, detail="adapter_paths must contain >= 1 adapter path."
         )
 
-    if st.demo_replay and st.replay_engine is not None and payload.adapter_paths == ["@replay"]:
+    if (
+        st.demo_replay
+        and st.replay_engine is not None
+        and all(_is_virtual_replay_spec(p) for p in payload.adapter_paths)
+    ):
+        for p in payload.adapter_paths:
+            _validate_virtual_replay_spec(p, fastapi_mod)
         return st.replay_engine.audit_report.model_dump(mode="json")
+
+    validated_paths: list[Path] = []
+    saw_virtual = False
+    for raw_p in payload.adapter_paths:
+        if _is_virtual_replay_spec(raw_p):
+            _validate_virtual_replay_spec(raw_p, fastapi_mod)
+            saw_virtual = True
+        else:
+            validated_paths.append(_validate_filesystem_adapter_path(raw_p, st, fastapi_mod))
+    if saw_virtual:
+        raise fastapi_mod.HTTPException(
+            status_code=400,
+            detail="Cannot mix virtual replay identifiers with filesystem adapter paths.",
+        )
 
     tiers_parts = {p.strip() for p in payload.tiers.split(",") if p.strip()}
     if not tiers_parts or not tiers_parts.issubset({"0", "1"}):
@@ -269,8 +384,8 @@ async def run_audit_endpoint(
     try:
         loaded_list: list[LoadedLoRAWeights] = []
         used_ids: set[str] = set()
-        for raw_path in payload.adapter_paths:
-            raw = load_peft_adapter(Path(raw_path))
+        for checked_path in validated_paths:
+            raw = load_peft_adapter(checked_path)
             base_id = raw.spec.adapter_id
             unique_id = base_id
             if unique_id in used_ids:
@@ -332,19 +447,56 @@ async def knots_preview(
         if (
             st.demo_replay
             and st.replay_engine is not None
-            and all(p.startswith("replay:") for p in payload.adapter_paths)
+            and all(_is_virtual_replay_spec(p) for p in payload.adapter_paths)
+            and (
+                payload.gks_adapter_path is None
+                or _is_virtual_replay_spec(payload.gks_adapter_path)
+            )
         ):
-            resp = st.replay_engine.preview_knots_replay(payload)
+            norm_paths = [
+                _validate_virtual_replay_spec(p, fastapi_mod) for p in payload.adapter_paths
+            ]
+            norm_gks = (
+                _validate_virtual_replay_spec(payload.gks_adapter_path, fastapi_mod)
+                if payload.gks_adapter_path is not None
+                else None
+            )
+            norm_req = payload.model_copy(
+                update={"adapter_paths": norm_paths, "gks_adapter_path": norm_gks}
+            )
+            resp = st.replay_engine.preview_knots_replay(norm_req)
             return resp.model_dump(mode="json")
 
+        checked_adapters: list[Path] = []
+        saw_virtual = False
+        for raw_p in payload.adapter_paths:
+            if _is_virtual_replay_spec(raw_p):
+                _validate_virtual_replay_spec(raw_p, fastapi_mod)
+                saw_virtual = True
+            else:
+                checked_adapters.append(_validate_filesystem_adapter_path(raw_p, st, fastapi_mod))
+        checked_gks: Path | None = None
+        if payload.gks_adapter_path:
+            if _is_virtual_replay_spec(payload.gks_adapter_path):
+                _validate_virtual_replay_spec(payload.gks_adapter_path, fastapi_mod)
+                saw_virtual = True
+            else:
+                checked_gks = _validate_filesystem_adapter_path(
+                    payload.gks_adapter_path, st, fastapi_mod
+                )
+        if saw_virtual:
+            raise fastapi_mod.HTTPException(
+                status_code=400,
+                detail="Cannot mix virtual replay identifiers with filesystem adapter paths.",
+            )
         real_resp = compute_real_knots_preview(
-            [Path(p) for p in payload.adapter_paths],
+            checked_adapters,
             method=payload.method,
             target_rank=payload.target_rank,
             ties_density=payload.ties_density,
             dare_drop_rate=payload.dare_drop_rate,
             use_gks=payload.use_gks,
-            gks_adapter_path=Path(payload.gks_adapter_path) if payload.gks_adapter_path else None,
+            gks_adapter_path=checked_gks,
             rng_seed=payload.rng_seed,
         )
         return real_resp.model_dump(mode="json")
@@ -391,15 +543,17 @@ async def list_replays(state: GatewayState | None = None) -> list[dict[str, Any]
     return st.replay_engine.list_scenarios()
 
 
-def _resolve_chat_session(payload: ChatCompletionRequest, st: GatewayState) -> ReplaySession:
-    prompt_text = ""
+def _extract_user_prompt(payload: ChatCompletionRequest) -> str:
     for msg in reversed(payload.messages):
         if msg.role == "user":
-            prompt_text = msg.content
-            break
-    if not prompt_text and payload.messages:
-        prompt_text = payload.messages[-1].content
+            return msg.content
+    if payload.messages:
+        return payload.messages[-1].content
+    return ""
 
+
+def _resolve_chat_session(payload: ChatCompletionRequest, st: GatewayState) -> ReplaySession:
+    prompt_text = _extract_user_prompt(payload)
     eff_top_k = payload.top_k if payload.top_k is not None else st.default_top_k
     eff_temp = (
         payload.temperature_router
@@ -415,6 +569,209 @@ def _resolve_chat_session(payload: ChatCompletionRequest, st: GatewayState) -> R
     )
 
 
+def _find_live_probe_adapter(model: Any) -> MoLoRALinearAdapter | None:
+    named_modules = getattr(model, "named_modules", None)
+    if callable(named_modules):
+        for _, mod in cast(Any, named_modules()):
+            inner = getattr(mod, "molora_adapter", None)
+            cand: Any = inner if isinstance(inner, MoLoRALinearAdapter) else mod
+            if isinstance(cand, MoLoRALinearAdapter) and cand.capture_probe:
+                cand.reset_cursor()
+                return cand
+    return None
+
+
+def _can_run_local_hf_live(st: GatewayState) -> bool:
+    if not st.mounted_loaded:
+        return False
+    if st.live_model is not None and st.live_tokenizer is not None:
+        return True
+    if st.model_name is None:
+        return False
+    return (
+        importlib.util.find_spec("torch") is not None
+        and importlib.util.find_spec("transformers") is not None
+    )
+
+
+async def _run_local_hf_live_session(
+    payload: ChatCompletionRequest,
+    st: GatewayState,
+) -> ReplaySession:
+    """Execute live PyTorch/HF CausalLM generation wrapped with Top-k `MoLoRALinearAdapter`."""
+    torch_mod: Any = importlib.import_module("torch")
+    eff_top_k = min(
+        payload.top_k if payload.top_k is not None else st.default_top_k,
+        len(st.mounted_loaded),
+    )
+    eff_temp = (
+        payload.temperature_router
+        if payload.temperature_router is not None
+        else st.default_temperature
+    )
+    max_new_tokens = payload.max_tokens if payload.max_tokens is not None else 96
+
+    async with st.live_lock:
+        if st.live_bank is None:
+            st.live_bank = extract_arrow_prototypes(
+                st.mounted_loaded, layer_policy="union", backend="auto"
+            )
+        if st.live_model is None or st.live_tokenizer is None:
+            tf_mod: Any = importlib.import_module("transformers")
+            model_id = st.model_name or (
+                st.mounted_loaded[0].spec.base_model_name_or_path or "Qwen/Qwen2.5-3B-Instruct"
+            )
+            tok = tf_mod.AutoTokenizer.from_pretrained(model_id)
+            if getattr(tok, "pad_token", None) is None and getattr(tok, "eos_token", None):
+                tok.pad_token = tok.eos_token
+            use_cuda = bool(torch_mod.cuda.is_available())
+            dt_obj = torch_mod.bfloat16 if use_cuda else torch_mod.float32
+            mdl = tf_mod.AutoModelForCausalLM.from_pretrained(
+                model_id,
+                torch_dtype=dt_obj,
+            )
+            if use_cuda:
+                mdl = mdl.to("cuda")
+            mdl.eval()
+            st.live_tokenizer = tok
+            st.live_model = mdl
+
+        model = st.live_model
+        tokenizer = st.live_tokenizer
+        unwrap_model_molora(model)
+        st.live_ring_buffer.clear()
+
+        first_param = next(iter(model.parameters()), None) if hasattr(model, "parameters") else None
+        exec_dev = getattr(first_param, "device", torch_mod.device("cpu"))
+        param_dt = str(getattr(first_param, "dtype", "float32")).lower()
+        dt_str = "bf16" if "bfloat16" in param_dt else ("fp16" if "float16" in param_dt else "fp32")
+        wrap_model_with_molora(
+            model,
+            st.live_bank,
+            top_k=max(1, eff_top_k),
+            temperature=eff_temp,
+            ring_buffer=st.live_ring_buffer,
+            backend="auto",
+            device=exec_dev,
+            dtype=dt_str,
+        )
+        probe_adapter = _find_live_probe_adapter(model)
+
+        msgs = [{"role": m.role, "content": m.content} for m in payload.messages]
+        prompt_str = _extract_user_prompt(payload)
+        formatted = f"### Instruction:\n{prompt_str}\n\n### Response:\n"
+        if (
+            msgs
+            and callable(getattr(tokenizer, "apply_chat_template", None))
+            and getattr(tokenizer, "chat_template", None)
+        ):
+            with contextlib.suppress(Exception):
+                formatted = str(
+                    tokenizer.apply_chat_template(msgs, tokenize=False, add_generation_prompt=True)
+                )
+
+        enc = tokenizer(formatted, return_tensors="pt")
+        input_ids = enc["input_ids"].to(exec_dev)
+        stop_ids: set[int] = set()
+        eos_id = getattr(tokenizer, "eos_token_id", None)
+        if isinstance(eos_id, int):
+            stop_ids.add(eos_id)
+
+        generated_ids: list[int] = []
+        itl_samples: list[float] = []
+        collected_frames: list[MoLoRARouteTelemetry] = []
+        is_cuda = str(getattr(exec_dev, "type", exec_dev)).lower() == "cuda"
+
+        with torch_mod.no_grad():
+            if probe_adapter is not None:
+                probe_adapter.set_decode_context(capture=False)
+            t0 = time.perf_counter()
+            out = model(input_ids=input_ids, use_cache=True)
+            if is_cuda:
+                torch_mod.cuda.synchronize(exec_dev)
+            ttft_ms = (time.perf_counter() - t0) * 1000.0
+            st.live_ring_buffer.clear()
+            past_kv = getattr(out, "past_key_values", None)
+            logits = out.logits if hasattr(out, "logits") else out[0]
+            next_tok = int(logits[:, -1, :].argmax(dim=-1).item())
+
+            for step_idx in range(max_new_tokens):
+                if next_tok in stop_ids:
+                    break
+                generated_ids.append(next_tok)
+                tok_text = str(tokenizer.decode([next_tok], skip_special_tokens=False))
+                t_step = time.perf_counter()
+                if probe_adapter is not None:
+                    probe_adapter.set_decode_context(
+                        token_texts=[tok_text],
+                        itl_ms=0.0,
+                        capture=True,
+                    )
+                if past_kv is not None:
+                    cur_ids = torch_mod.tensor([[next_tok]], dtype=torch_mod.long, device=exec_dev)
+                    step_out = model(input_ids=cur_ids, past_key_values=past_kv, use_cache=True)
+                    past_kv = getattr(step_out, "past_key_values", None)
+                else:
+                    full_seq = torch_mod.cat(
+                        [
+                            input_ids,
+                            torch_mod.tensor(
+                                [generated_ids], dtype=torch_mod.long, device=exec_dev
+                            ),
+                        ],
+                        dim=1,
+                    )
+                    step_out = model(input_ids=full_seq)
+                if is_cuda:
+                    torch_mod.cuda.synchronize(exec_dev)
+                step_ms = (time.perf_counter() - t_step) * 1000.0
+                itl_samples.append(step_ms)
+                step_frames = st.live_ring_buffer.drain()
+                if step_frames:
+                    last_f = step_frames[-1]
+                    collected_frames.append(
+                        last_f.model_copy(
+                            update={
+                                "token_index": step_idx,
+                                "token_text": tok_text,
+                                "itl_ms": round(step_ms, 4),
+                            }
+                        )
+                    )
+                else:
+                    fallback_aid = st.mounted_loaded[0].spec.adapter_id
+                    collected_frames.append(
+                        MoLoRARouteTelemetry(
+                            token_index=step_idx,
+                            token_text=tok_text,
+                            top_k_adapters=[fallback_aid],
+                            top_k_weights=[1.0],
+                            router_entropy=0.0,
+                            itl_ms=round(step_ms, 4),
+                        )
+                    )
+                s_logits = step_out.logits if hasattr(step_out, "logits") else step_out[0]
+                next_tok = int(s_logits[:, -1, :].argmax(dim=-1).item())
+
+        frames = collected_frames
+        vram_mb = (
+            float(torch_mod.cuda.max_memory_allocated(exec_dev)) / (1024.0 * 1024.0)
+            if is_cuda
+            else 0.0
+        )
+        hw_prof = detect_accelerator_backend()
+        return ReplaySession(
+            replay_id="live_molora",
+            title="Live PyTorch/HF MoLoRA Inference",
+            prompt=prompt_str,
+            model_name=st.model_name or "live-molora",
+            hardware_profile=hw_prof,
+            ttft_ms=round(ttft_ms, 3),
+            peak_vram_mb=round(vram_mb, 2),
+            frames=tuple(frames),
+        )
+
+
 async def chat_completions(
     payload: ChatCompletionRequest,
     state: GatewayState | None = None,
@@ -424,21 +781,28 @@ async def chat_completions(
     eff_model = payload.model or st.model_name or "loraspec-molora"
 
     if not st.demo_replay or st.replay_engine is None:
-        plugin_state = get_registered_plugin_state()
-        if plugin_state is None or not plugin_state.enabled:
+        if _can_run_local_hf_live(st):
+            session = await _run_local_hf_live_session(payload, st)
+        else:
+            plugin_state = get_registered_plugin_state()
+            if plugin_state is None or not plugin_state.enabled:
+                raise fastapi_mod.HTTPException(
+                    status_code=503,
+                    detail=(
+                        "Live MoLoRA GPU runtime is unavailable and DEMO_REPLAY=false. "
+                        "Boot with DEMO_REPLAY=true, mount --adapters + --model, "
+                        "or configure LORASPEC_MOLORA_ENABLE=1."
+                    ),
+                )
             raise fastapi_mod.HTTPException(
                 status_code=503,
                 detail=(
-                    "Live MoLoRA GPU runtime is unavailable and DEMO_REPLAY=false. "
-                    "Boot with DEMO_REPLAY=true or configure LORASPEC_MOLORA_ENABLE=1."
+                    "Live text tokenizer stream requires LORASPEC_LIVE_MODEL/--model "
+                    "or an attached vLLM AsyncLLMEngine worker."
                 ),
             )
-        raise fastapi_mod.HTTPException(
-            status_code=503,
-            detail="Live text tokenizer stream requires an attached vLLM AsyncLLMEngine worker.",
-        )
-
-    session = _resolve_chat_session(payload, st)
+    else:
+        session = _resolve_chat_session(payload, st)
     completion_id = f"chatcmpl-{uuid.uuid4().hex[:12]}"
     created_ts = int(time.time())
 
@@ -585,6 +949,7 @@ def _resolve_ui_dist_dir(explicit: Path | None = None) -> Path | None:
     candidates = [
         Path.cwd() / "ui" / "dist",
         Path(__file__).resolve().parents[3] / "ui" / "dist",
+        Path(__file__).resolve().parents[1] / "_bundled" / "ui_dist",
         Path("/app/ui/dist"),
     ]
     for cand in candidates:
@@ -603,6 +968,10 @@ def create_app(
     model_name: str | None = None,
     default_top_k: int = 2,
     default_temperature: float = 1.0,
+    public_demo_lock: bool | None = None,
+    allowed_adapter_root: Path | None = None,
+    live_model: Any = None,
+    live_tokenizer: Any = None,
 ) -> Any:
     """Create configured FastAPI Studio Gateway serving REST, SSE, WebSocket & built SPA."""
     global _default_state
@@ -622,6 +991,10 @@ def create_app(
         model_name=model_name,
         default_top_k=default_top_k,
         default_temperature=default_temperature,
+        public_demo_lock=public_demo_lock,
+        allowed_adapter_root=allowed_adapter_root,
+        live_model=live_model,
+        live_tokenizer=live_tokenizer,
     )
     _default_state = state
 

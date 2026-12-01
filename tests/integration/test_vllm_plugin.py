@@ -241,3 +241,56 @@ def test_real_torch_nn_module_3d_sequence_and_unwrap(tmp_path: Path) -> None:
     restored = unwrap_model_molora(model)
     assert restored == 1
     assert model.layers[0].q_proj is orig_q0
+
+
+def test_vllm_register_post_model_load_hook_and_version_skew_safety(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    """Verify `register()` hooks vLLM model loaders idempotently and tolerates version skew."""
+    import sys
+    import types
+
+    torch_mod: Any = pytest.importorskip("torch")
+    reset_plugin_state()
+    sql_dir = _write_domain_adapter(tmp_path / "sql-lora", domain_idx=0)
+    rust_dir = _write_domain_adapter(tmp_path / "rust-lora", domain_idx=1)
+
+    class _MiniAttn(torch_mod.nn.Module):
+        def __init__(self) -> None:
+            torch_mod.nn.Module.__init__(self)
+            self.q_proj = torch_mod.nn.Linear(8, 8, bias=False)
+
+    class _MiniModel(torch_mod.nn.Module):
+        def __init__(self) -> None:
+            torch_mod.nn.Module.__init__(self)
+            self.layers = torch_mod.nn.ModuleList([_MiniAttn()])
+
+    class _FakeDefaultModelLoader:
+        def load_model(self) -> Any:
+            return _MiniModel()
+
+    fake_vllm = types.ModuleType("vllm")
+    fake_me = types.ModuleType("vllm.model_executor")
+    fake_ml = types.ModuleType("vllm.model_executor.model_loader")
+    fake_loader_mod = types.ModuleType("vllm.model_executor.model_loader.loader")
+    fake_loader_mod.DefaultModelLoader = _FakeDefaultModelLoader  # type: ignore[attr-defined]
+
+    monkeypatch.setitem(sys.modules, "vllm", fake_vllm)
+    monkeypatch.setitem(sys.modules, "vllm.model_executor", fake_me)
+    monkeypatch.setitem(sys.modules, "vllm.model_executor.model_loader", fake_ml)
+    monkeypatch.setitem(sys.modules, "vllm.model_executor.model_loader.loader", fake_loader_mod)
+    monkeypatch.setenv("LORASPEC_MOLORA_ENABLE", "1")
+    monkeypatch.setenv("LORASPEC_ADAPTERS", f"{sql_dir},{rust_dir}")
+
+    # Calling register twice stays idempotent and wraps loaded model automatically
+    _ = register(force_reset=True)
+    state = register(force_reset=True)
+    assert state is not None
+    assert state.vllm_hook_attached is True
+
+    loader = _FakeDefaultModelLoader()
+    loaded_model = loader.load_model()
+    assert hasattr(loaded_model.layers[0].q_proj, "molora_adapter")
+    assert state.wrapped_layers == ("layers.0.q_proj",)
+    reset_plugin_state()

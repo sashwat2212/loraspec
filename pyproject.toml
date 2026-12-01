@@ -92,13 +92,25 @@ loraspec = "loraspec.cli.app:main"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/loraspec"]
-artifacts = ["src/loraspec/reporting/templates/*.j2"]
+artifacts = [
+    "src/loraspec/reporting/templates/*.j2",
+    "src/loraspec/_bundled/**",
+]
+
+[tool.hatch.build.targets.wheel.force-include]
+"assets/demo_replays" = "loraspec/_bundled/demo_replays"
+
+[tool.hatch.build.targets.sdist]
+artifacts = [
+    "src/loraspec/reporting/templates/*.j2",
+    "src/loraspec/_bundled/**",
+]
 
 [tool.ruff]
 line-length = 100
 target-version = "py311"
 src = ["src", "tests", "recipes", "scripts"]
-extend-exclude = ["docs", "benchmarks/planted_collisions", "ui"]
+extend-exclude = ["docs", "benchmarks/planted_collisions", "ui", "src/loraspec/_bundled"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "SIM"]
@@ -107,6 +119,7 @@ select = ["E", "F", "I", "UP", "B", "SIM"]
 pythonVersion = "3.11"
 typeCheckingMode = "strict"
 include = ["src", "tests", "recipes", "scripts"]
+exclude = ["src/loraspec/_bundled"]
 venvPath = "."
 venv = ".venv"
 
