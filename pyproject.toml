@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "loraspec"
-version = "0.4.0"
+version = "1.0.0"
 description = "LoRA Subspace Auditor (KnOTS) & Per-Token Top-k MoLoRA Triton Studio — pre-flight Grassmann/SVD collision SARIF auditor, factorized KnOTS alignment merger, and @triton.jit Arrow-SGMV multi-LoRA serving engine."
 readme = "README.md"
 license = { text = "Apache-2.0" }
@@ -22,7 +22,7 @@ keywords = [
     "sarif",
 ]
 classifiers = [
-    "Development Status :: 3 - Alpha",
+    "Development Status :: 5 - Production/Stable",
     "Intended Audience :: Science/Research",
     "Intended Audience :: Developers",
     "License :: OSI Approved :: Apache Software License",

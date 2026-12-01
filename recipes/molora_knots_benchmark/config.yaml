@@ -1,6 +1,6 @@
 # Controlled 4-Arm L4 / A30 / A100 Multi-LoRA Empirical Study Configuration (M4)
 experiment_name: loraspec-m4-molora-knots-study
-version: "0.4.0"
+version: "1.0.0"
 base_model: "Qwen/Qwen2.5-3B-Instruct"
 dtype: bf16
 max_seq_len: 512

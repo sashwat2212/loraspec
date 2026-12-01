@@ -1,0 +1,198 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Full GATE-7 Verification Suite (ubuntu-latest)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Static marker hygiene check
+        run: |
+          ! grep -rnE "TODO|FIXME|XXX|NotImplementedError" src tests recipes scripts ui/src
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v4
+        with:
+          enable-cache: true
+          python-version: "3.12"
+
+      - name: Lint, format, strict pyright & zero-dep pytest
+        run: |
+          uv sync --frozen
+          uv run ruff format --check .
+          uv run ruff check .
+          uv run pyright
+          uv run pytest -v
+
+      - name: Full CPU extras ([spectral], [kernels], [studio]) pytest
+        run: |
+          uv sync --frozen --extra spectral --extra studio
+          uv pip install --index-url https://download.pytorch.org/whl/cpu torch
+          uv run --no-sync pytest -v
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: ui/package-lock.json
+
+      - name: Build React 19 Studio & run Playwright Chromium E2E + XSS suite
+        working-directory: ui
+        run: |
+          npm ci
+          npx tsc --noEmit
+          npm run build
+          npx playwright install --with-deps chromium
+          npx playwright test
+
+      - name: Multi-stage Docker Studio healthcheck (<30s)
+        run: |
+          docker compose up -d --build --wait
+          curl -fsS http://127.0.0.1:8000/health
+          curl -fsS http://127.0.0.1:8000/ >/dev/null
+          docker compose down -v
+
+  build:
+    name: Build Wheel, Sdist & Out-of-Tree Smoke Check
+    needs: verify
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v4
+        with:
+          enable-cache: true
+          python-version: "3.12"
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: ui/package-lock.json
+
+      - name: Verify Git tag matches pyproject.toml & __version__
+        run: |
+          python3 - <<'PY'
+          import os, re, tomllib
+          from pathlib import Path
+
+          pkg_ver = tomllib.loads(Path("pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
+          init_text = Path("src/loraspec/__init__.py").read_text(encoding="utf-8")
+          m = re.search(r'__version__\s*=\s*"([^"]+)"', init_text)
+          assert m is not None and m.group(1) == pkg_ver, f"Mismatch: {init_text} vs {pkg_ver}"
+          ref = os.environ.get("GITHUB_REF", "")
+          if ref.startswith("refs/tags/v"):
+              tag_ver = ref.removeprefix("refs/tags/v")
+              assert tag_ver == pkg_ver, f"Tag {tag_ver} != pyproject.toml {pkg_ver}"
+          print(f"Verified release version: {pkg_ver}")
+          PY
+
+      - name: Build React 19 Studio assets into _bundled/ui_dist
+        working-directory: ui
+        run: |
+          npm ci
+          npm run build
+
+      - name: Build wheel & sdist and run twine metadata check
+        run: |
+          uv build
+          uvx twine check dist/*
+
+      - name: Out-of-tree /tmp wheel smoke test (doctor, bundled Studio & public demo lock)
+        run: |
+          WHEEL="$(ls dist/loraspec-*.whl | head -n 1)"
+          cd /tmp
+          DEMO_REPLAY=true LORASPEC_PUBLIC_DEMO_LOCK=true uvx --from "${GITHUB_WORKSPACE}/${WHEEL}" --with fastapi --with uvicorn --with websockets loraspec --version
+          DEMO_REPLAY=true LORASPEC_PUBLIC_DEMO_LOCK=true uvx --from "${GITHUB_WORKSPACE}/${WHEEL}" --with fastapi --with uvicorn --with websockets loraspec doctor
+          DEMO_REPLAY=true LORASPEC_PUBLIC_DEMO_LOCK=true uvx --from "${GITHUB_WORKSPACE}/${WHEEL}" --with fastapi --with uvicorn --with websockets python -c '
+          from fastapi.testclient import TestClient
+          from loraspec.serving.gateway import create_app
+          with TestClient(create_app()) as c:
+              assert c.get("/health").status_code == 200
+              assert c.get("/").status_code == 200
+              assert c.post("/api/v1/audit", json={"adapter_paths": ["/etc"]}).status_code == 403
+              assert c.post("/api/v1/audit", json={"adapter_paths": ["@replay"]}).status_code == 200
+          '
+
+      - name: Upload built distributions
+        uses: actions/upload-artifact@v4
+        with:
+          name: python-package-distributions
+          path: dist/
+          if-no-files-found: error
+
+  publish-pypi:
+    name: Publish to PyPI via OIDC Trusted Publishing
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/p/loraspec
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - name: Download built distributions
+        uses: actions/download-artifact@v4
+        with:
+          name: python-package-distributions
+          path: dist/
+
+      - name: Publish distributions to PyPI
+        uses: pypa/gh-action-pypi-publish@release/v1
+
+  github-release:
+    name: Create GitHub Release & Update Marketplace v1 Tag
+    needs: [verify, build, publish-pypi]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Download built distributions
+        uses: actions/download-artifact@v4
+        with:
+          name: python-package-distributions
+          path: dist/
+
+      - name: Update floating Marketplace major tag (v1)
+        run: |
+          if [[ "${GITHUB_REF_NAME}" =~ ^v([0-9]+)\.[0-9]+\.[0-9]+$ ]]; then
+            MAJOR_TAG="v${BASH_REMATCH[1]}"
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git tag -fa "${MAJOR_TAG}" -m "Release ${GITHUB_REF_NAME}"
+            git push origin "${MAJOR_TAG}" --force
+          fi
+
+      - name: Publish GitHub Release with wheel, sdist & social assets
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            dist/*
+            assets/social/*.png
+            assets/social/*.svg
+            assets/social/molora_arena_60fps.mp4
+
