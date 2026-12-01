@@ -185,6 +185,7 @@ export const LiveMoLoRAArena: React.FC = () => {
           <div className="flex items-center gap-2 font-mono text-xs">
             <label className="text-slate-400">Speed:</label>
             <select
+              data-testid="arena-speed-select"
               value={speed}
               onChange={(e) => setSpeed(e.target.value)}
               className="rounded border border-slate-700 bg-[#0A0D12] px-2 py-1 text-slate-200"

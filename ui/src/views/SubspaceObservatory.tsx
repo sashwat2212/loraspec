@@ -1,6 +1,11 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { fetchDefaultAudit, runAudit } from "../api/client";
-import type { AuditFinding, AuditReport, PairwiseCollisionMetrics } from "../types/telemetry";
+import type {
+  AuditFinding,
+  AuditReport,
+  LayerSpectralMetrics,
+  PairwiseCollisionMetrics,
+} from "../types/telemetry";
 
 const SEVERITY_BADGE: Record<string, string> = {
   critical: "bg-rose-500/20 text-rose-300 border-rose-500/40",
@@ -18,11 +23,41 @@ const GRADE_STYLE: Record<string, string> = {
   F: "text-rose-400 border-rose-500/40 bg-rose-500/10",
 };
 
-const SCREE_PALETTE = ["#10B981", "#F97316", "#06B6D4", "#8B5CF6", "#F59E0B"];
+const SCREE_PALETTE = ["#10B981", "#F97316", "#06B6D4", "#8B5CF6", "#F59E0B", "#EC4899"];
+
+interface AdapterSpectralGroup {
+  uniqueKey: string;
+  adapterId: string;
+  rank: number;
+  layerCount: number;
+  meanStableRank: number;
+  meanUtilization: number;
+  worstLayerName: string;
+  worstUtilization: number;
+  singularValues: number[];
+}
+
+function pickHigherCollision(
+  existing: PairwiseCollisionMetrics | undefined,
+  candidate: PairwiseCollisionMetrics
+): PairwiseCollisionMetrics {
+  if (!existing) return candidate;
+  if (candidate.grassmann_chordal_similarity > existing.grassmann_chordal_similarity) {
+    return candidate;
+  }
+  if (
+    candidate.grassmann_chordal_similarity === existing.grassmann_chordal_similarity &&
+    candidate.sign_conflict_rate > existing.sign_conflict_rate
+  ) {
+    return candidate;
+  }
+  return existing;
+}
 
 export const SubspaceObservatory: React.FC = () => {
   const [report, setReport] = useState<AuditReport | null>(null);
-  const [selectedPair, setSelectedPair] = useState<PairwiseCollisionMetrics | null>(null);
+  const [selectedPairKey, setSelectedPairKey] = useState<string | null>(null);
+  const [selectedLayer, setSelectedLayer] = useState<string>("all");
   const [severityFilter, setSeverityFilter] = useState<string>("all");
   const [customPaths, setCustomPaths] = useState<string>("");
   const [loading, setLoading] = useState<boolean>(true);
@@ -35,7 +70,11 @@ export const SubspaceObservatory: React.FC = () => {
         if (!active) return;
         setReport(rep);
         if (rep.pairwise_collisions.length > 0) {
-          setSelectedPair(rep.pairwise_collisions[0]);
+          let best = rep.pairwise_collisions[0];
+          for (const c of rep.pairwise_collisions) {
+            best = pickHigherCollision(best, c);
+          }
+          setSelectedPairKey(`${best.adapter_a}::${best.adapter_b}`);
         }
         setLoading(false);
       })
@@ -49,15 +88,116 @@ export const SubspaceObservatory: React.FC = () => {
     };
   }, []);
 
+  const distinctLayers = useMemo(() => {
+    if (!report) return [];
+    const seen = new Set<string>();
+    for (const m of report.layer_metrics) seen.add(m.layer_name);
+    for (const c of report.pairwise_collisions) seen.add(c.layer_name);
+    return Array.from(seen);
+  }, [report]);
+
   const collisionLookup = useMemo(() => {
     const map = new Map<string, PairwiseCollisionMetrics>();
     if (!report) return map;
     for (const item of report.pairwise_collisions) {
-      map.set(`${item.adapter_a}::${item.adapter_b}`, item);
-      map.set(`${item.adapter_b}::${item.adapter_a}`, item);
+      if (selectedLayer !== "all" && item.layer_name !== selectedLayer) continue;
+      const k1 = `${item.adapter_a}::${item.adapter_b}`;
+      const k2 = `${item.adapter_b}::${item.adapter_a}`;
+      const chosen = pickHigherCollision(map.get(k1), item);
+      map.set(k1, chosen);
+      map.set(k2, chosen);
     }
     return map;
-  }, [report]);
+  }, [report, selectedLayer]);
+
+  const selectedPair: PairwiseCollisionMetrics | null = useMemo(() => {
+    if (selectedPairKey) {
+      const hit = collisionLookup.get(selectedPairKey);
+      if (hit) return hit;
+    }
+    let best: PairwiseCollisionMetrics | undefined;
+    for (const item of collisionLookup.values()) {
+      best = pickHigherCollision(best, item);
+    }
+    return best ?? null;
+  }, [collisionLookup, selectedPairKey]);
+
+  const adapterSpectralGroups: AdapterSpectralGroup[] = useMemo(() => {
+    if (!report) return [];
+    const byAdapter = new Map<string, LayerSpectralMetrics[]>();
+    for (const m of report.layer_metrics) {
+      if (selectedLayer !== "all" && m.layer_name !== selectedLayer) continue;
+      let bucket = byAdapter.get(m.adapter_id);
+      if (!bucket) {
+        bucket = [];
+        byAdapter.set(m.adapter_id, bucket);
+      }
+      bucket.push(m);
+    }
+
+    const orderedIds =
+      report.adapters.length > 0
+        ? report.adapters.map((a) => a.adapter_id).filter((id) => byAdapter.has(id))
+        : Array.from(byAdapter.keys());
+
+    for (const extraId of byAdapter.keys()) {
+      if (!orderedIds.includes(extraId)) orderedIds.push(extraId);
+    }
+
+    return orderedIds.map((adapterId) => {
+      const items = byAdapter.get(adapterId)!;
+      let sumStable = 0.0;
+      let sumUtil = 0.0;
+      let worst = items[0];
+      let maxSvLen = 0;
+
+      for (const m of items) {
+        sumStable += m.effective_stable_rank;
+        sumUtil += m.rank_utilization;
+        if (m.rank_utilization < worst.rank_utilization) {
+          worst = m;
+        }
+        if (m.singular_values.length > maxSvLen) {
+          maxSvLen = m.singular_values.length;
+        }
+      }
+
+      const avgSvs: number[] = [];
+      for (let i = 0; i < maxSvLen; i += 1) {
+        let s = 0.0;
+        let cnt = 0;
+        for (const m of items) {
+          if (i < m.singular_values.length) {
+            s += m.singular_values[i];
+            cnt += 1;
+          }
+        }
+        avgSvs.push(cnt > 0 ? s / cnt : 0.0);
+      }
+
+      return {
+        uniqueKey: `${adapterId}::${worst.layer_name}`,
+        adapterId,
+        rank: worst.rank,
+        layerCount: items.length,
+        meanStableRank: sumStable / items.length,
+        meanUtilization: sumUtil / items.length,
+        worstLayerName: worst.layer_name,
+        worstUtilization: worst.rank_utilization,
+        singularValues: items.length === 1 ? items[0].singular_values : avgSvs,
+      };
+    });
+  }, [report, selectedLayer]);
+
+  const maxSigma = useMemo(() => {
+    let mx = 1.0;
+    for (const grp of adapterSpectralGroups) {
+      for (const sv of grp.singularValues) {
+        if (sv > mx) mx = sv;
+      }
+    }
+    return mx;
+  }, [adapterSpectralGroups]);
 
   const filteredFindings: AuditFinding[] = useMemo(() => {
     if (!report) return [];
@@ -77,7 +217,16 @@ export const SubspaceObservatory: React.FC = () => {
     try {
       const res = await runAudit(parts);
       setReport(res);
-      setSelectedPair(res.pairwise_collisions[0] ?? null);
+      setSelectedLayer("all");
+      if (res.pairwise_collisions.length > 0) {
+        let best = res.pairwise_collisions[0];
+        for (const c of res.pairwise_collisions) {
+          best = pickHigherCollision(best, c);
+        }
+        setSelectedPairKey(`${best.adapter_a}::${best.adapter_b}`);
+      } else {
+        setSelectedPairKey(null);
+      }
     } catch (err: unknown) {
       setErrorMsg(err instanceof Error ? err.message : "Audit failed.");
     } finally {
@@ -94,11 +243,6 @@ export const SubspaceObservatory: React.FC = () => {
   }
 
   const adapters = report?.adapters ?? [];
-  const layerMetrics = report?.layer_metrics ?? [];
-  const maxSigma = Math.max(
-    1.0,
-    ...layerMetrics.flatMap((m) => m.singular_values)
-  );
 
   return (
     <div className="space-y-6">
@@ -160,7 +304,8 @@ export const SubspaceObservatory: React.FC = () => {
                 </span>
               </div>
               <div className="mt-1 truncate font-mono text-xs text-slate-500">
-                {adapters[0]?.base_model_name_or_path ?? "Qwen/Qwen2.5-3B-Instruct"}
+                {adapters[0]?.base_model_name_or_path ?? "Qwen/Qwen2.5-3B-Instruct"} ·{" "}
+                {distinctLayers.length} layer(s)
               </div>
             </div>
 
@@ -170,9 +315,7 @@ export const SubspaceObservatory: React.FC = () => {
               </div>
               <div className="mt-2 font-mono text-2xl font-bold tabular-nums text-cyan-300">
                 {report.findings.length}
-                <span className="ml-2 text-xs font-normal text-slate-400">
-                  Tier 0–1 probes
-                </span>
+                <span className="ml-2 text-xs font-normal text-slate-400">Tier 0–1 probes</span>
               </div>
               <form onSubmit={handleRunCustomAudit} className="mt-2 flex gap-2">
                 <input
@@ -195,19 +338,38 @@ export const SubspaceObservatory: React.FC = () => {
           {/* Grassmann Chordal Matrix + Drilldown */}
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
             <div className="rounded-xl border border-slate-800 bg-[#111622] p-5 lg:col-span-7">
-              <div className="mb-3 flex items-center justify-between">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h2 className="text-sm font-semibold text-slate-100">
                     Grassmann Chordal Similarity Matrix
                   </h2>
                   <p className="text-xs text-slate-400">
-                    Click any off-diagonal cell to inspect principal angles theta_1..theta_r and sign
-                    conflict.
+                    {selectedLayer === "all"
+                      ? "Peak chordal similarity across layers; click any cell to inspect principal angles."
+                      : `Layer slice: ${selectedLayer}`}
                   </p>
                 </div>
-                <span className="rounded bg-slate-800 px-2 py-0.5 font-mono text-[11px] text-slate-300">
-                  sim_chord in [0, 1]
-                </span>
+                <div className="flex items-center gap-2">
+                  <select
+                    data-testid="observatory-layer-filter"
+                    aria-label="Layer filter"
+                    value={selectedLayer}
+                    onChange={(e) => setSelectedLayer(e.target.value)}
+                    className="max-w-[230px] truncate rounded border border-slate-700 bg-[#0A0D12] px-2 py-1 font-mono text-[11px] text-slate-200 focus:border-cyan-500 focus:outline-none"
+                  >
+                    <option value="all">
+                      All Layers ({distinctLayers.length}) — Peak Collision
+                    </option>
+                    {distinctLayers.map((ln) => (
+                      <option key={ln} value={ln}>
+                        {ln}
+                      </option>
+                    ))}
+                  </select>
+                  <span className="rounded bg-slate-800 px-2 py-0.5 font-mono text-[11px] text-slate-300">
+                    sim_chord in [0, 1]
+                  </span>
+                </div>
               </div>
 
               <div className="overflow-x-auto">
@@ -236,12 +398,11 @@ export const SubspaceObservatory: React.FC = () => {
                               </td>
                             );
                           }
-                          const metric = collisionLookup.get(
-                            `${rowA.adapter_id}::${colB.adapter_id}`
-                          );
+                          const pairKey = `${rowA.adapter_id}::${colB.adapter_id}`;
+                          const metric = collisionLookup.get(pairKey);
                           const sim = metric?.grassmann_chordal_similarity ?? 0;
                           const isSelected =
-                            selectedPair &&
+                            selectedPair !== null &&
                             ((selectedPair.adapter_a === rowA.adapter_id &&
                               selectedPair.adapter_b === colB.adapter_id) ||
                               (selectedPair.adapter_b === rowA.adapter_id &&
@@ -257,7 +418,7 @@ export const SubspaceObservatory: React.FC = () => {
                               <button
                                 type="button"
                                 data-testid={`grassmann-cell-${rowA.adapter_id}__${colB.adapter_id}`}
-                                onClick={() => metric && setSelectedPair(metric)}
+                                onClick={() => metric && setSelectedPairKey(pairKey)}
                                 style={{ backgroundColor: heatColor }}
                                 className={`w-full rounded border py-2 tabular-nums transition ${
                                   isSelected
@@ -359,19 +520,26 @@ export const SubspaceObservatory: React.FC = () => {
                 Effective Rank Utilization (r_eff / r)
               </h2>
               <div className="mt-4 space-y-3">
-                {layerMetrics.map((m) => (
-                  <div key={`${m.adapter_id}-${m.layer_name}`} className="space-y-1">
-                    <div className="flex justify-between font-mono text-xs">
-                      <span className="text-slate-200">{m.adapter_id}</span>
-                      <span className="tabular-nums text-slate-400">
-                        r_eff={m.effective_stable_rank.toFixed(1)} / {m.rank} (
-                        {(m.rank_utilization * 100).toFixed(0)}%)
-                      </span>
+                {adapterSpectralGroups.map((grp) => (
+                  <div key={grp.uniqueKey} className="space-y-1">
+                    <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-xs">
+                      <span className="text-slate-200">{grp.adapterId}</span>
+                      <div className="flex items-center gap-2">
+                        {grp.layerCount > 1 && (
+                          <span className="rounded border border-slate-700 bg-[#0A0D12] px-1.5 py-0.5 text-[10px] text-amber-300">
+                            worst {(grp.worstUtilization * 100).toFixed(0)}%
+                          </span>
+                        )}
+                        <span className="tabular-nums text-slate-400">
+                          r_eff={grp.meanStableRank.toFixed(1)} / {grp.rank} (
+                          {(grp.meanUtilization * 100).toFixed(0)}%)
+                        </span>
+                      </div>
                     </div>
                     <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-800">
                       <div
                         className="h-full rounded-full bg-emerald-400"
-                        style={{ width: `${Math.min(100, m.rank_utilization * 100)}%` }}
+                        style={{ width: `${Math.min(100, grp.meanUtilization * 100)}%` }}
                       />
                     </div>
                   </div>
@@ -387,10 +555,10 @@ export const SubspaceObservatory: React.FC = () => {
               >
                 <line x1="28" y1="125" x2="345" y2="125" stroke="#334155" strokeWidth="1" />
                 <line x1="28" y1="15" x2="28" y2="125" stroke="#334155" strokeWidth="1" />
-                {layerMetrics.map((m, idx) => {
-                  const pts = m.singular_values
+                {adapterSpectralGroups.map((grp, idx) => {
+                  const pts = grp.singularValues
                     .map((sv, sIdx) => {
-                      const x = 35 + sIdx * (300 / Math.max(1, m.singular_values.length - 1));
+                      const x = 35 + sIdx * (300 / Math.max(1, grp.singularValues.length - 1));
                       const y = 122 - (sv / maxSigma) * 100;
                       return `${x.toFixed(1)},${y.toFixed(1)}`;
                     })
@@ -398,7 +566,7 @@ export const SubspaceObservatory: React.FC = () => {
                   const color = SCREE_PALETTE[idx % SCREE_PALETTE.length];
                   return (
                     <polyline
-                      key={m.adapter_id}
+                      key={grp.uniqueKey}
                       fill="none"
                       stroke={color}
                       strokeWidth="2"
@@ -408,13 +576,13 @@ export const SubspaceObservatory: React.FC = () => {
                 })}
               </svg>
               <div className="mt-2 flex flex-wrap gap-3 font-mono text-[11px] text-slate-300">
-                {layerMetrics.map((m, idx) => (
-                  <span key={m.adapter_id} className="inline-flex items-center gap-1.5">
+                {adapterSpectralGroups.map((grp, idx) => (
+                  <span key={grp.uniqueKey} className="inline-flex items-center gap-1.5">
                     <span
                       className="inline-block h-2.5 w-2.5 rounded-full"
                       style={{ backgroundColor: SCREE_PALETTE[idx % SCREE_PALETTE.length] }}
                     />
-                    {m.adapter_id}
+                    {grp.adapterId}
                   </span>
                 ))}
               </div>
@@ -479,4 +647,3 @@ export const SubspaceObservatory: React.FC = () => {
     </div>
   );
 };
-

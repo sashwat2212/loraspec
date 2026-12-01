@@ -5,16 +5,48 @@ import type { BenchmarkSuiteSummary } from "../types/telemetry";
 const ARM_COLORS: Record<string, string> = {
   peft_eager_arrow: "#F43F5E",
   vllm_static: "#94A3B8",
-  knots_ties: "#F59E0B",
+  base: "#64748B",
+  peft_linear: "#FB7185",
+  peft_ties: "#F59E0B",
+  knots_ties: "#8B5CF6",
   triton_arrow_sgmv: "#10B981",
 };
 
 const ARM_LABELS: Record<string, string> = {
   peft_eager_arrow: "PEFT Eager Arrow (K-loop)",
   vllm_static: "vLLM Static Single-LoRA",
+  base: "Base Qwen2.5-3B (Unadapted)",
+  peft_linear: "PEFT Linear Merge (SVD)",
+  peft_ties: "PEFT Unaligned TIES",
   knots_ties: "KnOTS Merged LoRA",
   triton_arrow_sgmv: "Triton Top-k Arrow-SGMV",
 };
+
+const HW_PRIORITY: Record<string, number> = {
+  e2e_a30_24gb: 0,
+  e2e_l4_24gb: 1,
+  e2e_a100_80gb: 2,
+};
+
+const HW_DASH: Record<string, string | undefined> = {
+  e2e_a30_24gb: undefined,
+  e2e_l4_24gb: "6 3",
+  e2e_a100_80gb: "2 3",
+};
+
+const HW_SHORT: Record<string, string> = {
+  e2e_a30_24gb: "A30 (solid)",
+  e2e_l4_24gb: "L4 (dashed)",
+  e2e_a100_80gb: "A100 (dotted)",
+};
+
+interface RooflineSeries {
+  seriesKey: string;
+  hw: string;
+  arm: string;
+  isPrimaryForArm: boolean;
+  pts: Array<{ batch: number; latency: number }>;
+}
 
 export const RooflineAblationView: React.FC = () => {
   const [hwFilter, setHwFilter] = useState<"all" | "l4" | "a30" | "a100">("all");
@@ -38,35 +70,83 @@ export const RooflineAblationView: React.FC = () => {
     };
   }, [hwFilter]);
 
-  const seriesByArm = useMemo(() => {
-    if (!suite) return new Map<string, Array<{ batch: number; latency: number }>>();
-    const grouped = new Map<string, Map<number, number[]>>();
+  const seriesList: RooflineSeries[] = useMemo(() => {
+    if (!suite) return [];
+    const grouped = new Map<string, { hw: string; arm: string; byB: Map<number, number[]> }>();
     for (const pt of suite.points) {
-      if (!grouped.has(pt.arm_name)) grouped.set(pt.arm_name, new Map());
-      const byB = grouped.get(pt.arm_name)!;
-      if (!byB.has(pt.batch_size)) byB.set(pt.batch_size, []);
-      byB.get(pt.batch_size)!.push(pt.latency_ms);
+      const seriesKey = `${pt.hardware_profile}::${pt.arm_name}`;
+      let entry = grouped.get(seriesKey);
+      if (!entry) {
+        entry = { hw: pt.hardware_profile, arm: pt.arm_name, byB: new Map() };
+        grouped.set(seriesKey, entry);
+      }
+      let lats = entry.byB.get(pt.batch_size);
+      if (!lats) {
+        lats = [];
+        entry.byB.set(pt.batch_size, lats);
+      }
+      lats.push(pt.latency_ms);
     }
-    const out = new Map<string, Array<{ batch: number; latency: number }>>();
-    for (const [arm, byB] of grouped.entries()) {
-      const pts = Array.from(byB.entries())
+
+    const sortedEntries = Array.from(grouped.entries()).sort(([, a], [, b]) => {
+      const hwDiff = (HW_PRIORITY[a.hw] ?? 99) - (HW_PRIORITY[b.hw] ?? 99);
+      if (hwDiff !== 0) return hwDiff;
+      return a.arm.localeCompare(b.arm);
+    });
+
+    const seenPrimaryArm = new Set<string>();
+    return sortedEntries.map(([seriesKey, entry]) => {
+      const isPrimaryForArm = !seenPrimaryArm.has(entry.arm);
+      seenPrimaryArm.add(entry.arm);
+      const pts = Array.from(entry.byB.entries())
         .sort((a, b) => a[0] - b[0])
         .map(([batch, lats]) => ({
           batch,
           latency: lats.reduce((s, v) => s + v, 0) / lats.length,
         }));
-      out.set(arm, pts);
+      return {
+        seriesKey,
+        hw: entry.hw,
+        arm: entry.arm,
+        isPrimaryForArm,
+        pts,
+      };
+    });
+  }, [suite]);
+
+  const distinctArms = useMemo(() => {
+    const out: string[] = [];
+    for (const s of seriesList) {
+      if (!out.includes(s.arm)) out.push(s.arm);
     }
     return out;
-  }, [suite]);
+  }, [seriesList]);
+
+  const distinctHws = useMemo(() => {
+    const out: string[] = [];
+    for (const s of seriesList) {
+      if (!out.includes(s.hw)) out.push(s.hw);
+    }
+    return out;
+  }, [seriesList]);
+
+  const allBatches = useMemo(() => {
+    const bset = new Set<number>();
+    for (const s of seriesList) {
+      for (const p of s.pts) bset.add(p.batch);
+    }
+    return Array.from(bset).sort((a, b) => a - b);
+  }, [seriesList]);
 
   const maxLat = useMemo(() => {
     let mx = 1.0;
-    for (const arr of seriesByArm.values()) {
-      for (const p of arr) mx = Math.max(mx, p.latency);
+    for (const s of seriesList) {
+      for (const p of s.pts) {
+        if (p.latency > mx) mx = p.latency;
+      }
     }
     return mx;
-  }, [seriesByArm]);
+  }, [seriesList]);
 
   return (
     <div className="space-y-6">
@@ -125,9 +205,16 @@ export const RooflineAblationView: React.FC = () => {
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
             {/* Latency Scaling SVG Chart */}
             <div className="rounded-xl border border-slate-800 bg-[#111622] p-5 lg:col-span-7">
-              <h2 className="text-sm font-semibold text-slate-100">
-                Multi-LoRA Latency vs Batch Size (B = 1..64, seq_len = 64)
-              </h2>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-sm font-semibold text-slate-100">
+                  Multi-LoRA Latency vs Batch Size (B = 1..64, seq_len = 64)
+                </h2>
+                {distinctHws.length > 1 && (
+                  <span className="font-mono text-[11px] text-slate-400">
+                    {distinctHws.map((hw) => HW_SHORT[hw] ?? hw).join(" · ")}
+                  </span>
+                )}
+              </div>
               <svg
                 data-testid="roofline-latency-svg"
                 viewBox="0 0 420 190"
@@ -135,29 +222,38 @@ export const RooflineAblationView: React.FC = () => {
               >
                 <line x1="40" y1="160" x2="395" y2="160" stroke="#334155" strokeWidth="1" />
                 <line x1="40" y1="18" x2="40" y2="160" stroke="#334155" strokeWidth="1" />
-                {Array.from(seriesByArm.entries()).map(([arm, pts]) => {
-                  const color = ARM_COLORS[arm] ?? "#38BDF8";
-                  const polyPts = pts
+                {seriesList.map((s) => {
+                  const color = ARM_COLORS[s.arm] ?? "#38BDF8";
+                  const dash = distinctHws.length > 1 ? HW_DASH[s.hw] : undefined;
+                  const polyPts = s.pts
                     .map((p, idx) => {
-                      const x = 50 + idx * (330 / Math.max(1, pts.length - 1));
+                      const bIdx = allBatches.indexOf(p.batch);
+                      const slot = bIdx >= 0 ? bIdx : idx;
+                      const denom = Math.max(1, allBatches.length - 1);
+                      const x = 50 + slot * (330 / denom);
                       const y = 156 - (p.latency / maxLat) * 130;
                       return `${x.toFixed(1)},${y.toFixed(1)}`;
                     })
                     .join(" ");
                   return (
                     <polyline
-                      key={arm}
-                      data-arm={arm}
+                      key={s.seriesKey}
+                      data-arm={s.isPrimaryForArm ? s.arm : undefined}
+                      data-arm-series={s.arm}
+                      data-series={s.seriesKey}
+                      data-hw={s.hw}
                       fill="none"
                       stroke={color}
-                      strokeWidth="2.5"
+                      strokeWidth={s.isPrimaryForArm ? "2.5" : "1.8"}
+                      strokeDasharray={dash}
+                      opacity={s.isPrimaryForArm ? 1.0 : 0.78}
                       points={polyPts}
                     />
                   );
                 })}
               </svg>
               <div className="mt-3 flex flex-wrap gap-4 font-mono text-xs">
-                {Array.from(seriesByArm.keys()).map((arm) => (
+                {distinctArms.map((arm) => (
                   <span key={arm} className="inline-flex items-center gap-1.5 text-slate-300">
                     <span
                       className="inline-block h-2.5 w-2.5 rounded-full"
@@ -172,7 +268,7 @@ export const RooflineAblationView: React.FC = () => {
             {/* 4-Arm Accuracy Pass@1 */}
             <div className="rounded-xl border border-slate-800 bg-[#111622] p-5 lg:col-span-5">
               <h2 className="text-sm font-semibold text-slate-100">
-                4-Arm Compositional Quality (pass@1)
+                4-Arm Study Overall Quality (pass@1)
               </h2>
               <div className="mt-4 space-y-3 font-mono text-xs">
                 {Object.entries(suite.arm_accuracy_pass_at_1).map(([arm, acc]) => (
@@ -216,7 +312,10 @@ export const RooflineAblationView: React.FC = () => {
                 </thead>
                 <tbody className="divide-y divide-slate-800/70">
                   {suite.points.map((pt, idx) => (
-                    <tr key={idx} className="hover:bg-slate-800/30">
+                    <tr
+                      key={`${pt.hardware_profile}-${pt.arm_name}-${pt.batch_size}-${pt.dtype}-${idx}`}
+                      className="hover:bg-slate-800/30"
+                    >
                       <td className="py-1.5 pr-3 text-slate-300">{pt.hardware_profile}</td>
                       <td className="py-1.5 pr-3 font-medium text-slate-100">{pt.arm_name}</td>
                       <td className="py-1.5 pr-3 tabular-nums text-slate-400">
@@ -246,4 +345,3 @@ export const RooflineAblationView: React.FC = () => {
     </div>
   );
 };
-
