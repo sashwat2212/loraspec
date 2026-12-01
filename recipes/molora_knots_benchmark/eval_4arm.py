@@ -44,8 +44,13 @@ from loraspec.kernels import has_triton_cuda
 from loraspec.kernels.bench import async_run_kernel_parity_and_roofline_bench
 from loraspec.kernels.dispatch import ArrowMoLoRADispatcher
 from loraspec.kernels.router import ArrowPrototypeBank, extract_arrow_prototypes
-from loraspec.knots.aligner import harmonize_heterogeneous_ranks, scale_matrix
-from loraspec.knots.serializer import merge_knots_adapters
+from loraspec.knots.aligner import (
+    align_subspaces_knots,
+    harmonize_heterogeneous_ranks,
+    scale_matrix,
+)
+from loraspec.knots.operators import merge_aligned_factors
+from loraspec.knots.serializer import merge_knots_adapters, reconstruct_merged_lora
 from loraspec.reporting.html_renderer import write_certification_html
 from loraspec.reporting.json_writer import write_manifest_json, write_report_json
 from loraspec.reporting.sarif_writer import write_sarif
@@ -68,6 +73,7 @@ from recipes.molora_knots_benchmark.corpora import (  # noqa: E402
     DomainSample,
     evaluate_compositional_completion,
     evaluate_single_domain_completion,
+    format_instruction_prompt,
     load_compositional_prompts,
     load_domain_corpus,
     load_study_config,
@@ -311,7 +317,7 @@ def _pad_factor_pair(a_mat: Matrix, b_mat: Matrix, target_rank: int) -> tuple[Ma
     return a_pad, b_pad
 
 
-def _export_unaligned_static_adapter(
+def export_static_baseline_adapter(
     task_loaded: Sequence[LoadedLoRAWeights],
     *,
     out_dir: Path,
@@ -319,7 +325,7 @@ def _export_unaligned_static_adapter(
     target_rank: int,
     ties_density: float,
 ) -> Path:
-    """Export heterogeneous-rank safe unaligned PEFT static merge (`linear` or `ties`)."""
+    """Export heterogeneous-rank safe PEFT static merge (`peft_linear` SVD or `peft_ties`)."""
     out_dir.mkdir(parents=True, exist_ok=True)
     layers = harmonize_heterogeneous_ranks(task_loaded, layer_policy="union")
     tensors_to_write: dict[str, tuple[Matrix, str]] = {}
@@ -338,16 +344,47 @@ def _export_unaligned_static_adapter(
             for lspec in item.spec.layers:
                 if lspec.layer_name == lname:
                     target_modules.add(lspec.module_type)
-        padded_as: list[Matrix] = []
-        padded_bs: list[Matrix] = []
-        for item in participating:
-            a_m, b_m = item.layer_factors[lname]
-            b_scaled = scale_matrix(b_m, get_layer_scaling(item.spec, lname))
-            a_p, b_p = _pad_factor_pair(a_m, b_scaled, target_rank)
-            padded_as.append(a_p)
-            padded_bs.append(b_p)
-        merged_a = combine_padded_matrices(padded_as, mode=mode, ties_density=ties_density)
-        merged_b = combine_padded_matrices(padded_bs, mode=mode, ties_density=ties_density)
+        if mode == "peft_linear":
+            # Exact rank-r SVD truncation of (1/K) * sum_m dW_m (avoids 1/K^2 factor attenuation)
+            n_total = max(len(task_loaded), 1)
+            part_scale = float(len(participating)) / float(n_total)
+            sub_ids = [item.spec.adapter_id for item in participating]
+            scaled_bs = [
+                scale_matrix(
+                    item.layer_factors[lname][1],
+                    get_layer_scaling(item.spec, lname) * part_scale,
+                )
+                for item in participating
+            ]
+            a_mats = [item.layer_factors[lname][0] for item in participating]
+            aligned = align_subspaces_knots(
+                layer_name=lname,
+                adapter_ids=sub_ids,
+                scaled_bs=scaled_bs,
+                a_mats=a_mats,
+            )
+            if len(participating) == 1:
+                v_lin_t = aligned.aligned_v_list[0]
+            else:
+                v_lin_t, _ = merge_aligned_factors(aligned, method="knots_linear")
+            b_trunc, a_trunc, _ = reconstruct_merged_lora(
+                aligned.u_shared,
+                aligned.sigmas,
+                v_lin_t,
+                target_rank=target_rank,
+            )
+            merged_a, merged_b = _pad_factor_pair(a_trunc, b_trunc, target_rank)
+        else:
+            padded_as: list[Matrix] = []
+            padded_bs: list[Matrix] = []
+            for item in participating:
+                a_m, b_m = item.layer_factors[lname]
+                b_scaled = scale_matrix(b_m, get_layer_scaling(item.spec, lname))
+                a_p, b_p = _pad_factor_pair(a_m, b_scaled, target_rank)
+                padded_as.append(a_p)
+                padded_bs.append(b_p)
+            merged_a = combine_padded_matrices(padded_as, mode=mode, ties_density=ties_density)
+            merged_b = combine_padded_matrices(padded_bs, mode=mode, ties_density=ties_density)
         a_key = "lora_A.weight" if lname == "__root__" else f"{lname}.lora_A.weight"
         b_key = "lora_B.weight" if lname == "__root__" else f"{lname}.lora_B.weight"
         tensors_to_write[a_key] = (merged_a, "BF16")
@@ -514,6 +551,27 @@ def _find_probe_adapter(model: Any) -> MoLoRALinearAdapter | None:
     return None
 
 
+def _resolve_stop_token_ids(tokenizer: Any) -> set[int]:
+    stop_ids: set[int] = set()
+    eos_id = getattr(tokenizer, "eos_token_id", None)
+    if isinstance(eos_id, int):
+        stop_ids.add(eos_id)
+    elif isinstance(eos_id, (list, tuple)):
+        for item in cast(Sequence[object], eos_id):
+            if isinstance(item, int):
+                stop_ids.add(item)
+    conv = getattr(tokenizer, "convert_tokens_to_ids", None)
+    if callable(conv):
+        for special_tok in ("<|im_end|>", "<|endoftext|>"):
+            try:
+                tid = conv(special_tok)
+                if isinstance(tid, int) and tid >= 0:
+                    stop_ids.add(tid)
+            except Exception:
+                continue
+    return stop_ids
+
+
 def _hf_generate_tokens(
     *,
     model: Any,
@@ -524,10 +582,10 @@ def _hf_generate_tokens(
 ) -> tuple[str, float, float, list[MoLoRARouteTelemetry]]:
     """Deterministic greedy KV-cached generation capturing TTFT, ITL & optional MoLoRA telemetry."""
     torch_mod: Any = importlib.import_module("torch")
-    formatted = f"### Instruction:\n{prompt_text}\n\n### Response:\n"
+    formatted = format_instruction_prompt(tokenizer, prompt_text)
     enc = tokenizer(formatted, return_tensors="pt")
     input_ids = enc["input_ids"].to("cuda")
-    eos_id = tokenizer.eos_token_id
+    stop_ids = _resolve_stop_token_ids(tokenizer)
 
     ring_buf = probe_adapter.ring_buffer if probe_adapter is not None else None
     if ring_buf is not None:
@@ -547,7 +605,7 @@ def _hf_generate_tokens(
         next_tok_id = int(out.logits[:, -1, :].argmax(dim=-1).item())
 
         for step in range(max_new_tokens):
-            if eos_id is not None and next_tok_id == int(eos_id):
+            if next_tok_id in stop_ids:
                 break
             generated_ids.append(next_tok_id)
             tok_text = str(tokenizer.decode([next_tok_id], skip_special_tokens=False))
@@ -630,15 +688,18 @@ async def async_run_4arm_ablation(
     # Pre-flight Spectral & Grassmann audit + offline HTML certification card
     audit_report = _run_preflight_audit(task_loaded, audit_out=out_dir / "audit", seed=seed)
 
-    # Static baseline merges (`merged_peft_linear` / `merged_peft_ties`) & KnOTS + GenKnowSub merge
+    # Static baseline merges (`merged_peft_linear` / `merged_peft_ties`) & KnOTS merge
+    eff_target_rank = (
+        min(32, cfg.evaluation.knots_target_rank) if smoke else cfg.evaluation.knots_target_rank
+    )
     static_dirs: dict[str, Path] = {}
     for static_arm in ("peft_linear", "peft_ties"):
         if static_arm in arm_list:
-            static_dirs[static_arm] = _export_unaligned_static_adapter(
+            static_dirs[static_arm] = export_static_baseline_adapter(
                 task_loaded,
                 out_dir=out_dir / f"merged_{static_arm}",
                 mode=static_arm,
-                target_rank=cfg.evaluation.knots_target_rank,
+                target_rank=eff_target_rank,
                 ties_density=cfg.evaluation.ties_density,
             )
 
@@ -649,7 +710,7 @@ async def async_run_4arm_ablation(
             task_loaded,
             out_dir=merged_knots_dir,
             method=cfg.evaluation.knots_method,
-            target_rank=cfg.evaluation.knots_target_rank,
+            target_rank=eff_target_rank,
             ties_density=cfg.evaluation.ties_density,
             gks_adapter=gks_loaded if cfg.evaluation.use_gks else None,
             dtype="BF16",
@@ -1041,6 +1102,82 @@ async def async_run_4arm_ablation(
         encoding="utf-8",
     )
     write_manifest_json(final_manifest, out_dir / "manifest.json")
+    return summary
+
+
+def rescore_eval_checkpoint(
+    ckpt_path: Path,
+    *,
+    ablation_summary_path: Path,
+    benchmark_suite_path: Path | None = None,
+    compositional_path: Path | None = None,
+) -> dict[str, Any]:
+    """Re-score an existing `eval_progress.jsonl` on CPU (`₹0`) using balanced-brace JSON checks."""
+    if not ckpt_path.is_file():
+        raise ConfigError(f"Checkpoint file not found: {ckpt_path}")
+    if not ablation_summary_path.is_file():
+        raise ConfigError(f"Ablation summary file not found: {ablation_summary_path}")
+
+    single_lookup: dict[str, DomainSample] = {}
+    for dom in ("sql", "rust", "json", "python", "math", "general"):
+        train_s, eval_s = load_domain_corpus(dom, use_hf=False)
+        for item in (*train_s, *eval_s):
+            single_lookup[item.sample_id] = item
+    comp_lookup = {p.prompt_id: p for p in load_compositional_prompts(compositional_path)}
+
+    grouped: dict[str, list[dict[str, Any]]] = {}
+    for line_no, raw_ln in enumerate(ckpt_path.read_text(encoding="utf-8").splitlines(), start=1):
+        if not raw_ln.strip():
+            continue
+        rec = cast(dict[str, Any], json.loads(raw_ln))
+        arm = str(rec["arm"])
+        task_type = str(rec["task_type"])
+        sid = str(rec["sample_id"])
+        txt = str(rec.get("completion", ""))
+        if task_type == "single":
+            if sid not in single_lookup:
+                raise ConfigError(f"Unknown single sample_id '{sid}' at {ckpt_path}:{line_no}.")
+            passed = evaluate_single_domain_completion(single_lookup[sid], txt)
+        else:
+            if sid not in comp_lookup:
+                raise ConfigError(
+                    f"Unknown compositional prompt_id '{sid}' at {ckpt_path}:{line_no}."
+                )
+            passed = evaluate_compositional_completion(comp_lookup[sid], txt)
+        rec_copy = dict(rec)
+        rec_copy["passed"] = passed
+        grouped.setdefault(arm, []).append(rec_copy)
+
+    summary = cast(dict[str, Any], json.loads(ablation_summary_path.read_text(encoding="utf-8")))
+    arm_metrics = cast(dict[str, Any], summary.get("arm_metrics", {}))
+    arm_pass_at_1: dict[str, float] = {}
+
+    for arm, recs in grouped.items():
+        s_recs = [r for r in recs if r["task_type"] == "single"]
+        c_recs = [r for r in recs if r["task_type"] == "compositional"]
+        s_acc = sum(1 for r in s_recs if r["passed"]) / float(len(s_recs)) if s_recs else 0.0
+        c_acc = sum(1 for r in c_recs if r["passed"]) / float(len(c_recs)) if c_recs else 0.0
+        o_acc = sum(1 for r in recs if r["passed"]) / float(len(recs)) if recs else 0.0
+        arm_pass_at_1[arm] = round(o_acc, 4)
+        cur = dict(cast(dict[str, Any], arm_metrics.get(arm, {})))
+        cur["single_domain_pass_at_1"] = round(s_acc, 4)
+        cur["compositional_pass_at_1"] = round(c_acc, 4)
+        cur["overall_pass_at_1"] = round(o_acc, 4)
+        cur["n_single"] = len(s_recs)
+        cur["n_compositional"] = len(c_recs)
+        arm_metrics[arm] = cur
+
+    summary["arm_metrics"] = arm_metrics
+    ablation_summary_path.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
+
+    if benchmark_suite_path is not None and benchmark_suite_path.is_file():
+        suite = BenchmarkSuiteSummary.model_validate_json(
+            benchmark_suite_path.read_text(encoding="utf-8")
+        )
+        updated_suite = suite.model_copy(update={"arm_accuracy_pass_at_1": arm_pass_at_1})
+        benchmark_suite_path.write_text(
+            updated_suite.model_dump_json(indent=2) + "\n", encoding="utf-8"
+        )
     return summary
 
 

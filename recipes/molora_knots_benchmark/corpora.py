@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import importlib
 import importlib.util
 import json
@@ -42,13 +43,13 @@ class EvalStudyConfig(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    knots_target_rank: int = Field(ge=1, le=256, default=32)
+    knots_target_rank: int = Field(ge=1, le=256, default=48)
     knots_method: Literal["knots_ties", "knots_dare_ties", "knots_linear"] = "knots_ties"
     ties_density: float = Field(gt=0.0, le=1.0, default=0.50)
-    use_gks: bool = True
+    use_gks: bool = False
     molora_top_k: int = Field(ge=1, le=8, default=2)
-    molora_temperature: float = Field(gt=0.0, default=0.7)
-    max_new_tokens: int = Field(ge=16, le=2048, default=192)
+    molora_temperature: float = Field(gt=0.0, default=0.05)
+    max_new_tokens: int = Field(ge=16, le=2048, default=384)
     smoke_single_prompts_per_domain: int = Field(ge=1, default=2)
     smoke_compositional_prompts: int = Field(ge=1, default=3)
     roofline_batch_sizes: list[int] = Field(default_factory=lambda: [1, 4, 16, 32, 64])
@@ -310,8 +311,9 @@ def _build_json_samples() -> tuple[list[DomainSample], list[DomainSample]]:
                 domain="json",
                 split=split,
                 prompt=(
-                    f"Extract record `{idx:02d}` for adapter `{adapter}` with rank `{rank}` and "
-                    f"healthy=true strictly as compact valid JSON."
+                    f"Extract record `rec_{idx:02d}` for adapter `{adapter}` with rank `{rank}` "
+                    f"and healthy=true strictly as compact valid JSON with keys "
+                    f"`record_id`, `adapter_id`, `rank`, and `healthy`."
                 ),
                 completion=raw_json,
                 required_markers=("{", '"adapter_id"', f'"{adapter}"', '"healthy":true'),
@@ -542,6 +544,77 @@ def load_domain_corpus(
     return train_samples, eval_samples
 
 
+def _reject_non_finite_constant(constant: str) -> object:
+    raise ValueError(f"Non-finite JSON constant '{constant}' is invalid.")
+
+
+def format_instruction_prompt(tokenizer: Any, prompt_text: str) -> str:
+    """Format an instruction prompt using ChatML (`apply_chat_template`) with base fallback."""
+    if (
+        tokenizer is not None
+        and callable(getattr(tokenizer, "apply_chat_template", None))
+        and getattr(tokenizer, "chat_template", None)
+    ):
+        with contextlib.suppress(Exception):
+            rendered = tokenizer.apply_chat_template(
+                [{"role": "user", "content": prompt_text}],
+                tokenize=False,
+                add_generation_prompt=True,
+            )
+            if isinstance(rendered, str) and rendered.strip():
+                return rendered
+    return f"### Instruction:\n{prompt_text}\n\n### Response:\n"
+
+
+def extract_balanced_json_objects(text: str) -> list[dict[str, Any]]:
+    """Scan `text` with `JSONDecoder.raw_decode` so preceding `{...}` code blocks never fail."""
+    decoder = json.JSONDecoder(parse_constant=_reject_non_finite_constant)
+    objects: list[dict[str, Any]] = []
+    cursor = 0
+    length = len(text)
+    while cursor < length:
+        brace_idx = text.find("{", cursor)
+        if brace_idx < 0:
+            break
+        try:
+            parsed, end_idx = decoder.raw_decode(text, brace_idx)
+        except ValueError:
+            cursor = brace_idx + 1
+            continue
+        if isinstance(parsed, dict):
+            objects.append(cast(dict[str, Any], parsed))
+        cursor = max(brace_idx + 1, end_idx)
+    return objects
+
+
+def _extract_expected_adapter_from_markers(markers: tuple[str, ...]) -> str | None:
+    for m in markers:
+        cleaned = m.strip().strip('"')
+        if cleaned.endswith("-lora"):
+            return cleaned
+    return None
+
+
+def _is_valid_json_record_dict(
+    candidate: dict[str, Any],
+    *,
+    expected_adapter: str | None,
+) -> bool:
+    rec_val = candidate.get("record_id")
+    if isinstance(rec_val, bool) or not isinstance(rec_val, (str, int)):
+        return False
+    adap_val = candidate.get("adapter_id")
+    if not isinstance(adap_val, str) or not adap_val.strip():
+        return False
+    if expected_adapter is not None and adap_val != expected_adapter:
+        return False
+    rank_val = candidate.get("rank")
+    if isinstance(rank_val, bool) or not isinstance(rank_val, int) or rank_val < 1:
+        return False
+    healthy_val = candidate.get("healthy")
+    return isinstance(healthy_val, bool) and healthy_val is True
+
+
 def evaluate_single_domain_completion(sample: DomainSample, response_text: str) -> bool:
     """Deterministic verifier scoring single-domain task pass/fail."""
     text = response_text.strip()
@@ -549,17 +622,16 @@ def evaluate_single_domain_completion(sample: DomainSample, response_text: str) 
         return False
 
     if sample.domain == "json":
-        start = text.find("{")
-        end = text.rfind("}")
-        if start < 0 or end <= start:
+        objs = extract_balanced_json_objects(text)
+        if not objs:
             return False
-        try:
-            parsed: object = json.loads(text[start : end + 1])
-        except ValueError:
-            return False
-        if not isinstance(parsed, dict):
-            return False
-        return all(marker in text for marker in sample.required_markers)
+        if '"adapter_id"' in sample.required_markers:
+            expected_adapter = _extract_expected_adapter_from_markers(sample.required_markers)
+            return any(
+                _is_valid_json_record_dict(obj, expected_adapter=expected_adapter) for obj in objs
+            )
+        compact_dump = " ".join(json.dumps(o, separators=(",", ":")) for o in objs)
+        return all(marker in text or marker in compact_dump for marker in sample.required_markers)
 
     if sample.domain == "math" and sample.expected_number is not None:
         match = re.search(r"####\s*(-?\d+(?:\.\d+)?)", text)
@@ -581,19 +653,19 @@ def evaluate_compositional_completion(prompt: CompositionalPrompt, response_text
         return False
     lowered = text.lower()
     for domain in prompt.domains:
+        if domain == "json":
+            continue
         markers = prompt.required_markers.get(domain, ())
         for marker in markers:
             if marker.lower() not in lowered:
                 return False
     if "json" in prompt.domains:
-        start = text.find("{")
-        end = text.rfind("}")
-        if start < 0 or end <= start:
+        objs = [o for o in extract_balanced_json_objects(text) if len(o) > 0]
+        if not objs:
             return False
-        try:
-            obj: object = json.loads(text[start : end + 1])
-        except ValueError:
-            return False
-        if not isinstance(obj, dict):
-            return False
+        json_markers = prompt.required_markers.get("json", ())
+        if json_markers:
+            compact_dump = " ".join(json.dumps(o, separators=(",", ":")) for o in objs)
+            if not all(m in text or m in compact_dump for m in json_markers):
+                return False
     return True

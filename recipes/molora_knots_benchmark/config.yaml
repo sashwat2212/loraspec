@@ -31,8 +31,8 @@ adapters:
     domain: rust
     rank: 32
     lora_alpha: 64.0
-    learning_rate: 1.5e-4
-    train_steps: 240
+    learning_rate: 1.0e-4
+    train_steps: 160
     batch_size: 2
     grad_accum_steps: 4
     hf_dataset: "TechxGenus/Code-Feedback"
@@ -83,13 +83,13 @@ adapters:
     is_gks_reference: true
 
 evaluation:
-  knots_target_rank: 32
+  knots_target_rank: 48
   knots_method: knots_ties
   ties_density: 0.50
-  use_gks: true
+  use_gks: false
   molora_top_k: 2
-  molora_temperature: 0.7
-  max_new_tokens: 192
+  molora_temperature: 0.05
+  max_new_tokens: 384
   smoke_single_prompts_per_domain: 2
   smoke_compositional_prompts: 3
   roofline_batch_sizes: [1, 4, 16, 32, 64]

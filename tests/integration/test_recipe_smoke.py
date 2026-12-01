@@ -213,3 +213,155 @@ def test_static_merge_numpy_matches_pure_python(monkeypatch: pytest.MonkeyPatch)
         for row_fast, row_slow in zip(fast, slow, strict=True):
             for val_fast, val_slow in zip(row_fast, row_slow, strict=True):
                 assert abs(val_fast - val_slow) < 1e-9
+
+
+def test_balanced_json_scorer_chatml_and_exact_peft_linear_svd(tmp_path: Path) -> None:
+    """Verify balanced-brace JSON scanner, ChatML formatting, and exact SVD peft_linear."""
+    from recipes.molora_knots_benchmark.corpora import (
+        CompositionalPrompt,
+        evaluate_compositional_completion,
+        evaluate_single_domain_completion,
+        extract_balanced_json_objects,
+        format_instruction_prompt,
+        load_domain_corpus,
+        load_study_config,
+    )
+    from recipes.molora_knots_benchmark.eval_4arm import (
+        export_static_baseline_adapter,
+        rescore_eval_checkpoint,
+    )
+
+    from loraspec.knots.aligner import matmul_matrices
+
+    # 1. Config defaults match hardened v1.0.0 recipe parameters
+    cfg = load_study_config()
+    assert cfg.evaluation.use_gks is False
+    assert cfg.evaluation.knots_target_rank == 48
+    assert cfg.evaluation.molora_temperature == pytest.approx(0.05)
+    assert cfg.evaluation.max_new_tokens == 384
+    rust_spec = next(a for a in cfg.adapters if a.adapter_id == "rust-lora")
+    assert rust_spec.learning_rate == pytest.approx(1.0e-4)
+    assert rust_spec.train_steps == 160
+
+    # 2. Balanced-brace JSON scanner handles preceding Rust `{...}` blocks & rejects `{}` formatters
+    mixed_code_and_json = (
+        "pub fn run() -> Result<(), String> {\n"
+        '    let q = "SELECT id FROM t WHERE active = true GROUP BY id";\n'
+        '    println!("{}", q);\n'
+        "    Ok(())\n"
+        "}\n"
+        'Output JSON:\n{\n  "record_id" : "rec_24",\n  "adapter_id" : "sql-lora",\n'
+        '  "rank" : 8,\n  "healthy" : true\n}\n'
+    )
+    objs = extract_balanced_json_objects(mixed_code_and_json)
+    assert any(o.get("adapter_id") == "sql-lora" for o in objs)
+
+    _, json_eval = load_domain_corpus("json", use_hf=False)
+    sample_24 = json_eval[0]
+    assert evaluate_single_domain_completion(sample_24, mixed_code_and_json) is True
+    # Wrong key ("adapter" instead of "adapter_id") or string bool ("true") is rejected
+    assert (
+        evaluate_single_domain_completion(
+            sample_24, '{"record_id":"rec_24","adapter":"sql-lora","rank":8,"healthy":true}'
+        )
+        is False
+    )
+    assert (
+        evaluate_single_domain_completion(
+            sample_24, '{"record_id":"rec_24","adapter_id":"sql-lora","rank":8,"healthy":"true"}'
+        )
+        is False
+    )
+
+    comp = CompositionalPrompt(
+        prompt_id="comp_01",
+        domains=("rust", "sql", "json"),
+        prompt="test",
+        required_markers={
+            "rust": ("fn ", "Result<"),
+            "sql": ("SELECT", "FROM", "GROUP BY"),
+            "json": ("{", '":'),
+        },
+    )
+    assert evaluate_compositional_completion(comp, mixed_code_and_json) is True
+    # Rust `println!("{}", q)` alone without real JSON key-value dict must NOT false-pass
+    rust_only = (
+        'pub fn run() -> Result<(), String> { let q = "SELECT id FROM t GROUP BY id"; '
+        'println!("{}", q); Ok(()) }'
+    )
+    assert evaluate_compositional_completion(comp, rust_only) is False
+
+    # 3. ChatML template formatting with fallback for base/mock tokenizers
+    class _ChatTok:
+        chat_template = "{% for m in messages %}{{ m.content }}{% endfor %}"
+
+        def apply_chat_template(
+            self,
+            messages: list[dict[str, str]],
+            *,
+            tokenize: bool = False,
+            add_generation_prompt: bool = True,
+        ) -> str:
+            _ = tokenize, add_generation_prompt
+            return f"<|im_start|>user\n{messages[0]['content']}<|im_end|>\n<|im_start|>assistant\n"
+
+    assert "<|im_start|>user\nhello<|im_end|>" in format_instruction_prompt(_ChatTok(), "hello")
+    assert "### Instruction:\nhello" in format_instruction_prompt(object(), "hello")
+
+    # 4. Exact SVD rank-r truncation for `peft_linear` (no 1/K^2 factor attenuation)
+    prep_dir = tmp_path / "lin_adapters"
+    prepare_domain_adapters(
+        out_dir=prep_dir,
+        backend="mock",
+        smoke=True,
+        hardware="local_cpu",
+        only_adapters=["sql-lora", "math-lora"],
+        use_hf_datasets=False,
+    )
+    a1 = load_peft_adapter(prep_dir / "sql-lora")
+    a2 = load_peft_adapter(prep_dir / "math-lora")
+    lin_dir = export_static_baseline_adapter(
+        [a1, a2], out_dir=tmp_path / "lin_out", mode="peft_linear", target_rank=32, ties_density=0.5
+    )
+    merged_lin = load_peft_adapter(lin_dir)
+    lname = next(iter(merged_lin.layer_factors))
+    a_m, b_m = merged_lin.layer_factors[lname]
+    dw_merged = matmul_matrices(b_m, a_m)
+    a1_l, b1_l = a1.layer_factors[lname]
+    a2_l, b2_l = a2.layer_factors[lname]
+    dw_exact = [
+        [0.5 * (a1.spec.scaling * v1 + a2.spec.scaling * v2) for v1, v2 in zip(r1, r2, strict=True)]
+        for r1, r2 in zip(matmul_matrices(b1_l, a1_l), matmul_matrices(b2_l, a2_l), strict=True)
+    ]
+    max_diff = max(
+        abs(x - y)
+        for rm, re_row in zip(dw_merged, dw_exact, strict=True)
+        for x, y in zip(rm, re_row, strict=True)
+    )
+    # BF16 storage quantization tolerance (~1e-2) vs 1/K^2=0.25x attenuation bug (~0.5+ error)
+    assert max_diff < 2e-2
+
+    # 5. CPU checkpoint re-scoring (`rescore_eval_checkpoint`)
+    ckpt_file = tmp_path / "eval_progress.jsonl"
+    ckpt_file.write_text(
+        json.dumps(
+            {
+                "arm": "knots_ties",
+                "task_type": "compositional",
+                "sample_id": "comp_01",
+                "domain": "rust+sql+json",
+                "passed": False,
+                "ttft_ms": 20.0,
+                "itl_ms": 10.0,
+                "purity": 0.0,
+                "entropy": 0.0,
+                "completion": mixed_code_and_json,
+            }
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    sum_file = tmp_path / "ablation_summary.json"
+    sum_file.write_text(json.dumps({"arm_metrics": {"knots_ties": {}}}), encoding="utf-8")
+    rescored = rescore_eval_checkpoint(ckpt_file, ablation_summary_path=sum_file)
+    assert rescored["arm_metrics"]["knots_ties"]["compositional_pass_at_1"] == 1.0

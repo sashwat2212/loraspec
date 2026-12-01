@@ -24,8 +24,8 @@
   "arm_metrics": {
     "base": {
       "single_domain_pass_at_1": 0.775,
-      "compositional_pass_at_1": 0.0833,
-      "overall_pass_at_1": 0.4474,
+      "compositional_pass_at_1": 0.2778,
+      "overall_pass_at_1": 0.5395,
       "mean_routing_purity": 0.0,
       "mean_router_entropy": 0.0,
       "mean_ttft_ms": 33.689,
@@ -35,8 +35,8 @@
     },
     "peft_linear": {
       "single_domain_pass_at_1": 0.75,
-      "compositional_pass_at_1": 0.1111,
-      "overall_pass_at_1": 0.4474,
+      "compositional_pass_at_1": 0.3611,
+      "overall_pass_at_1": 0.5658,
       "mean_routing_purity": 0.0,
       "mean_router_entropy": 0.0,
       "mean_ttft_ms": 68.175,
@@ -46,8 +46,8 @@
     },
     "peft_ties": {
       "single_domain_pass_at_1": 0.8,
-      "compositional_pass_at_1": 0.0,
-      "overall_pass_at_1": 0.4211,
+      "compositional_pass_at_1": 0.0556,
+      "overall_pass_at_1": 0.4474,
       "mean_routing_purity": 0.0,
       "mean_router_entropy": 0.0,
       "mean_ttft_ms": 68.251,
@@ -57,8 +57,8 @@
     },
     "knots_ties": {
       "single_domain_pass_at_1": 0.6,
-      "compositional_pass_at_1": 0.0833,
-      "overall_pass_at_1": 0.3553,
+      "compositional_pass_at_1": 0.1944,
+      "overall_pass_at_1": 0.4079,
       "mean_routing_purity": 0.0,
       "mean_router_entropy": 0.0,
       "mean_ttft_ms": 68.939,
@@ -68,8 +68,8 @@
     },
     "triton_arrow_sgmv": {
       "single_domain_pass_at_1": 1.0,
-      "compositional_pass_at_1": 0.0278,
-      "overall_pass_at_1": 0.5395,
+      "compositional_pass_at_1": 0.0556,
+      "overall_pass_at_1": 0.5526,
       "mean_routing_purity": 0.3814,
       "mean_router_entropy": 0.6931,
       "mean_ttft_ms": 318.223,

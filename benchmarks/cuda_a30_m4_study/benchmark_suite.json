@@ -383,10 +383,10 @@
   "speedup_vs_peft_eager": 1.5859,
   "vram_savings_pct": 71.5022,
   "arm_accuracy_pass_at_1": {
-    "base": 0.4474,
-    "peft_linear": 0.4474,
-    "peft_ties": 0.4211,
-    "knots_ties": 0.3553,
-    "triton_arrow_sgmv": 0.5395
+    "base": 0.5395,
+    "peft_linear": 0.5658,
+    "peft_ties": 0.4474,
+    "knots_ties": 0.4079,
+    "triton_arrow_sgmv": 0.5526
   }
 }

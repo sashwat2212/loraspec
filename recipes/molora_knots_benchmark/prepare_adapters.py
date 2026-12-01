@@ -36,6 +36,7 @@ from recipes.molora_knots_benchmark.corpora import (  # noqa: E402
     AdapterStudySpec,
     DomainSample,
     StudyConfig,
+    format_instruction_prompt,
     load_domain_corpus,
     load_study_config,
 )
@@ -221,9 +222,10 @@ def _train_single_hf_adapter(
 
     # Pre-tokenize dataset once with prompt tokens masked (-100) in labels
     encoded_pairs: list[tuple[Any, Any]] = []
+    eos_suffix = str(getattr(tokenizer, "eos_token", None) or "")
     for sample in train_samples:
-        prompt_text = f"### Instruction:\n{sample.prompt}\n\n### Response:\n"
-        full_text = f"{prompt_text}{sample.completion}{tokenizer.eos_token or ''}"
+        prompt_text = format_instruction_prompt(tokenizer, sample.prompt)
+        full_text = f"{prompt_text}{sample.completion}{eos_suffix}"
         prompt_ids = tokenizer(prompt_text, add_special_tokens=True)["input_ids"]
         full_ids = tokenizer(
             full_text,

@@ -3,8 +3,8 @@
 Milestone 4 (`M4`) evaluates six heterogeneous domain LoRAs over `Qwen/Qwen2.5-3B-Instruct` across four controlled arms under `GpuBudgetGuard` (`<= ₹3,000` cumulative ceiling; mandatory `--smoke < ₹10` pre-flight):
 
 - **Arm 0 (`base`)**: Unadapted `Qwen/Qwen2.5-3B-Instruct`
-- **Arm 1 (`peft_linear` / `peft_ties`)**: Static unaligned `peft` merges
-- **Arm 2 (`knots_ties`)**: `loraspec merge` Factorized `KnOTS` Joint-SVD + `GenKnowSub` ($r_{\text{out}}=32$)
+- **Arm 1 (`peft_linear` / `peft_ties`)**: Static `peft` baselines (exact SVD rank-$r$ linear sum & unaligned TIES)
+- **Arm 2 (`knots_ties`)**: `loraspec merge` Factorized `KnOTS` Joint-SVD ($r_{\text{out}}=48$)
 - **Arm 3 (`triton_arrow_sgmv`)**: Per-Token Top-$k$ `Arrow` + `@triton.jit` `Arrow-SGMV` via `loraspec.serving.vllm_plugin`
 
 ## 1. Zero-Cost Local Smoke Test (`₹0`)
@@ -24,7 +24,7 @@ ssh root@<GPU_IP> "mkdir -p /root/loraspec"
 COPYFILE_DISABLE=1 tar --no-xattrs \
   --exclude='.git' --exclude='.venv' --exclude='__pycache__' \
   --exclude='.pytest_cache' --exclude='.ruff_cache' --exclude='ui/node_modules' \
-  -cf - -C /Users/sashwatsinha/projects/loraspec-worktrees/m4-study-social-report . \
+  -cf - -C "$(pwd)" . \
   | ssh -o StrictHostKeyChecking=accept-new root@<GPU_IP> "tar -xf - -C /root/loraspec"
 ```
 
