@@ -119,6 +119,7 @@ uv run python benchmarks/planted_collisions/generate_corpus.py --out-dir /tmp/lo
 
 | Stage | Document | Description |
 |---|---|---|
+| Public Audit | [results/public_lora_audit/AUDIT_REPORT.md](./results/public_lora_audit/AUDIT_REPORT.md) | `$0` CPU spectral & Grassmann audit of 31 real public Hugging Face Hub PEFT LoRAs (`20.9%` mean rank utilization, `48.4%` rank collapse) |
 | Walkthrough | [docs/06-STUDIO-AND-APPLICATION-WALKTHROUGH.md](./docs/06-STUDIO-AND-APPLICATION-WALKTHROUGH.md) | End-to-end application flow, tab-by-tab React 19 Studio walkthrough & non-AI geometric brand system |
 | Runbook | [docs/07-HARDENING-AND-A100-RUNBOOK.md](./docs/07-HARDENING-AND-A100-RUNBOOK.md) | Production hardening matrix & step-by-step optional `NVIDIA A100` (`40GB`/`80GB`) execution runbook |
 | Report | [docs/TECHNICAL-REPORT.md](./docs/TECHNICAL-REPORT.md) | Empirical `v1.0.0` report: live `NVIDIA A30` `Arrow-SGMV` roofline & 6-expert 4-arm `Qwen2.5-3B` study |

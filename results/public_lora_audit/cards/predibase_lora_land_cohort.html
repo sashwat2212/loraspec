@@ -1,0 +1,1088 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>loraspec Certification Card — Grade D</title>
+  <style>
+    :root {
+      --bg: #0a0d12;
+      --surface: #121822;
+      --surface-2: #192231;
+      --border: #253247;
+      --text: #e6edf7;
+      --muted: #93a4bd;
+      --accent: #38bdf8;
+      --green: #10b981;
+      --lime: #84cc16;
+      --amber: #f59e0b;
+      --orange: #f97316;
+      --red: #ef4444;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 24px;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      line-height: 1.5;
+    }
+    .container { max-width: 1140px; margin: 0 auto; }
+    .header-card {
+      background: linear-gradient(135deg, #121822 0%, #182336 100%);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 24px;
+      display: grid;
+      grid-template-columns: 1fr auto auto;
+      gap: 24px;
+      align-items: center;
+    }
+    @media (max-width: 780px) {
+      .header-card { grid-template-columns: 1fr; }
+    }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-family: var(--mono);
+      font-size: 12px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin-bottom: 8px;
+    }
+    h1 { margin: 0 0 8px 0; font-size: 22px; font-weight: 700; overflow-wrap: anywhere; }
+    .meta-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    .chip {
+      font-family: var(--mono);
+      font-size: 12px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 4px 10px;
+      color: var(--muted);
+    }
+    .chip strong { color: var(--text); font-weight: 600; }
+    .section {
+      margin-top: 20px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+    }
+    .section h2 {
+      margin: 0 0 14px 0;
+      font-size: 16px;
+      font-weight: 600;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 10px;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 12px;
+    }
+    .kpi {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+    }
+    .kpi-label { font-size: 12px; color: var(--muted); }
+    .kpi-val {
+      font-family: var(--mono);
+      font-size: 18px;
+      font-weight: 700;
+      margin-top: 4px;
+      overflow-wrap: anywhere;
+    }
+    .chart-wrap { margin-top: 10px; overflow-x: auto; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    th, td {
+      text-align: left;
+      padding: 9px 11px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+      overflow-wrap: anywhere;
+    }
+    th {
+      color: var(--muted);
+      font-weight: 600;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    .pill {
+      display: inline-block;
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+    .sev-critical { background: rgba(239, 68, 68, 0.2); color: #fca5a5; border: 1px solid #ef4444; }
+    .sev-high { background: rgba(249, 115, 22, 0.2); color: #fdba74; border: 1px solid #f97316; }
+    .sev-medium { background: rgba(245, 158, 11, 0.2); color: #fde047; border: 1px solid #f59e0b; }
+    .sev-low { background: rgba(56, 189, 248, 0.2); color: #7dd3fc; border: 1px solid #38bdf8; }
+    .sev-info { background: rgba(148, 163, 184, 0.18); color: #cbd5e1; border: 1px solid #64748b; }
+    .rec-pill {
+      font-family: var(--mono);
+      font-size: 11px;
+      padding: 3px 9px;
+      border-radius: 6px;
+      background: rgba(56, 189, 248, 0.12);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      color: #7dd3fc;
+      display: inline-block;
+      margin-right: 6px;
+      margin-top: 6px;
+    }
+    .mono { font-family: var(--mono); font-size: 12px; }
+    .muted { color: var(--muted); }
+    pre {
+      margin: 6px 0 0 0;
+      padding: 9px;
+      background: #080b10;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow-x: auto;
+      font-family: var(--mono);
+      font-size: 12px;
+      color: #cbd5e1;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+    .filter-btn {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 4px 10px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .filter-btn.active { border-color: var(--accent); color: var(--accent); }
+    .footer-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 10px 18px;
+      font-size: 12px;
+    }
+    .footer-grid > div { overflow-wrap: anywhere; word-break: break-word; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header class="header-card">
+      <div>
+        <div class="brand">
+          <svg width="20" height="20" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+            <polygon points="8,18 30,8 30,42 8,52" fill="#38BDF8"/>
+            <polygon points="34,22 56,12 56,46 34,56" fill="#10B981"/>
+            <rect x="29" y="14" width="6" height="36" rx="1.5" fill="#F8FAFC"/>
+          </svg>
+          <span>loraspec &middot; LoRA Subspace Certification Card</span>
+        </div>
+        <h1>magicoder, gsm8k, wikisql, legal, customer_support</h1>
+        <div class="muted">Base Model(s): mistralai/Mistral-7B-v0.1</div>
+        <div class="meta-chips">
+          <span class="chip">Adapters: <strong>5</strong></span>
+          <span class="chip">Layers Probed: <strong>320</strong></span>
+          <span class="chip">Findings: <strong>7</strong></span>
+          <span class="chip">Run: <strong>f65f0d08-aec</strong></span>
+          <span class="chip">Backend: <strong>torch_mps</strong></span>
+        </div>
+        <div>
+          <span class="rec-pill">retrain_collapsed_lora</span>
+        </div>
+      </div>
+
+      <!-- Inline SVG Grade Badge -->
+      <div aria-label="Certification Grade D">
+        <svg width="116" height="116" viewBox="0 0 116 116" role="img">
+          <rect x="4" y="4" width="108" height="108" rx="18" fill="#0f172a" stroke="#f97316" stroke-width="4"/>
+          <text x="58" y="26" text-anchor="middle" fill="#93a4bd" font-size="11" font-family="monospace">GRADE</text>
+          <text x="58" y="77" text-anchor="middle" fill="#f97316" font-size="52" font-weight="700" font-family="sans-serif">D</text>
+          <text x="58" y="99" text-anchor="middle" fill="#cbd5e1" font-size="10" font-family="monospace">HIGH RISK</text>
+        </svg>
+      </div>
+
+      <!-- Inline SVG MergeRiskScore Gauge -->
+      <div aria-label="MergeRiskScore 33.7">
+        <svg width="150" height="116" viewBox="0 0 150 116" role="img">
+          <circle cx="75" cy="60" r="40" fill="none" stroke="#1e293b" stroke-width="10"/>
+          <circle cx="75" cy="60" r="40" fill="none" stroke="#f59e0b" stroke-width="10"
+                  stroke-dasharray="84.67 251.33" stroke-linecap="round"
+                  transform="rotate(-90 75 60)"/>
+          <text x="75" y="58" text-anchor="middle" fill="#e6edf7" font-size="20" font-weight="700" font-family="monospace">33.7</text>
+          <text x="75" y="74" text-anchor="middle" fill="#93a4bd" font-size="9" font-family="monospace">MERGE RISK</text>
+          <text x="75" y="109" text-anchor="middle" fill="#93a4bd" font-size="10" font-family="monospace">0 (SAFE) - 100</text>
+        </svg>
+      </div>
+    </header>
+
+    <section class="section">
+      <h2>
+        <span>Adapter Fleet Inventory</span>
+        <span class="mono muted">5 adapter(s)</span>
+      </h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Adapter ID</th>
+            <th>Base Model</th>
+            <th>Rank / Alpha</th>
+            <th>Scaling</th>
+            <th>Layers</th>
+            <th>Params</th>
+            <th>Weights SHA-256</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="mono"><strong>magicoder</strong><div class="muted">peft_safetensors</div></td>
+            <td class="mono">mistralai/Mistral-7B-v0.1</td>
+            <td class="mono">r=8, &alpha;=16.0</td>
+            <td class="mono">2.0000</td>
+            <td class="mono">64</td>
+            <td class="mono">3407872</td>
+            <td class="mono">8a87c71ab037eabc...</td>
+          </tr>
+          <tr>
+            <td class="mono"><strong>gsm8k</strong><div class="muted">peft_safetensors</div></td>
+            <td class="mono">mistralai/Mistral-7B-v0.1</td>
+            <td class="mono">r=8, &alpha;=16.0</td>
+            <td class="mono">2.0000</td>
+            <td class="mono">64</td>
+            <td class="mono">3407872</td>
+            <td class="mono">14967b0938c1220c...</td>
+          </tr>
+          <tr>
+            <td class="mono"><strong>wikisql</strong><div class="muted">peft_safetensors</div></td>
+            <td class="mono">mistralai/Mistral-7B-v0.1</td>
+            <td class="mono">r=8, &alpha;=16.0</td>
+            <td class="mono">2.0000</td>
+            <td class="mono">64</td>
+            <td class="mono">3407872</td>
+            <td class="mono">3cb132e71603716e...</td>
+          </tr>
+          <tr>
+            <td class="mono"><strong>legal</strong><div class="muted">peft_safetensors</div></td>
+            <td class="mono">mistralai/Mistral-7B-v0.1</td>
+            <td class="mono">r=8, &alpha;=16.0</td>
+            <td class="mono">2.0000</td>
+            <td class="mono">64</td>
+            <td class="mono">3407872</td>
+            <td class="mono">b2797a2105756179...</td>
+          </tr>
+          <tr>
+            <td class="mono"><strong>customer_support</strong><div class="muted">peft_safetensors</div></td>
+            <td class="mono">mistralai/Mistral-7B-v0.1</td>
+            <td class="mono">r=8, &alpha;=16.0</td>
+            <td class="mono">2.0000</td>
+            <td class="mono">64</td>
+            <td class="mono">3407872</td>
+            <td class="mono">70474eb7003063b3...</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="section">
+      <h2>
+        <span>Pairwise Grassmann Chordal Similarity Heatmap</span>
+        <span class="mono muted">0.00 orthogonal &rarr; 1.00 collinear</span>
+      </h2>
+      <div class="chart-wrap">
+        <svg width="428" height="332" viewBox="0 0 428 332" role="img" aria-label="Grassmann chordal similarity matrix">
+          <text x="156.0" y="24" text-anchor="middle" fill="#93a4bd" font-size="11" font-family="monospace">magicoder</text>
+          <text x="120" y="68.0" text-anchor="end" fill="#93a4bd" font-size="11" font-family="monospace">magicoder</text>
+          <text x="212.0" y="24" text-anchor="middle" fill="#93a4bd" font-size="11" font-family="monospace">gsm8k</text>
+          <text x="120" y="124.0" text-anchor="end" fill="#93a4bd" font-size="11" font-family="monospace">gsm8k</text>
+          <text x="268.0" y="24" text-anchor="middle" fill="#93a4bd" font-size="11" font-family="monospace">wikisql</text>
+          <text x="120" y="180.0" text-anchor="end" fill="#93a4bd" font-size="11" font-family="monospace">wikisql</text>
+          <text x="324.0" y="24" text-anchor="middle" fill="#93a4bd" font-size="11" font-family="monospace">legal</text>
+          <text x="120" y="236.0" text-anchor="end" fill="#93a4bd" font-size="11" font-family="monospace">legal</text>
+          <text x="380.0" y="24" text-anchor="middle" fill="#93a4bd" font-size="11" font-family="monospace">customer_sup..</text>
+          <text x="120" y="292.0" text-anchor="end" fill="#93a4bd" font-size="11" font-family="monospace">customer_sup..</text>
+          <g>
+            <title>magicoder (self)</title>
+            <rect x="128" y="36" width="56" height="56" rx="6" fill="#1e293b" stroke="#0a0d12" stroke-width="2"/>
+            <text x="156.0" y="68.0" text-anchor="middle" fill="#f8fafc" font-size="12" font-weight="700" font-family="monospace">1.00</text>
+          </g>
+          <g>
+            <title>magicoder vs gsm8k: max chordal=0.083, max sign_conflict=0.660</title>
+            <rect x="184" y="36" width="56" height="56" rx="6" fill="#065f46" stroke="#0a0d12" stroke-width="2"/>
+            <text x="212.0" y="68.0" text-anchor="middle" fill="#f8fafc" font-size="12" font-weight="700" font-family="monospace">0.08</text>
+          </g>
+          <g>
+            <title>magicoder vs wikisql: max chordal=0.051, max sign_conflict=0.835</title>
+            <rect x="240" y="36" width="56" height="56" rx="6" fill="#065f46" stroke="#0a0d12" stroke-width="2"/>
+            <text x="268.0" y="68.0" text-anchor="middle" fill="#f8fafc" font-size="12" font-weight="700" font-family="monospace">0.05</text>
+          </g>
+          <g>
+            <title>magicoder vs legal: max chordal=0.070, max sign_conflict=0.836</title>
+            <rect x="296" y="36" width="56" height="56" rx="6" fill="#065f46" stroke="#0a0d12" stroke-width="2"/>
+            <text x="324.0" y="68.0" text-anchor="middle" fill="#f8fafc" font-size="12" font-weight="700" font-family="monospace">0.07</text>
+          </g>
+          <g>
+            <title>magicoder vs customer_support: max chordal=0.101, max sign_conflict=0.941</title>
+            <rect x="352" y="36" width="56" height="56" rx="6" fill="#065f46" stroke="#0a0d12" stroke-width="2"/>
+            <text x="380.0" y="68.0" text-anchor="middle" fill="#f8fafc" font-size="12" font-weight="700" font-family="monospace">0.10</text>
+          </g>
+          <g>
+            <title>gsm8k vs magicoder: max chordal=0.083, max sign_conflict=0.660</title>
+            <rect x="128" y="92" width="56" height="56" rx="6" fill="#065f46" stroke="#0a0d12" stroke-width="2"/>
+            <text x="156.0" y="124.0" text-anchor="middle" fill="#f8fafc" font-size="12" font-weight="700" font-family="monospace">0.08</text>
+          </g>
+          <g>
+            <title>gsm8k (self)</title>
+            <rect x="184" y="92" width="56" height="56" rx="6" fill="#1e293b" stroke="#0a0d12" stroke-width="2"/>
+            <text x="212.0" y="124.0" text-anchor="middle" fill="#f8fafc" font-size="12" font-weight="700" font-family="monospace">1.00</text>
+          </g>
+          <g>
+            <title>gsm8k vs wikisql: max chordal=0.055, max sign_conflict=0.884</title>
+            <rect x="240" y="92" width="56" height="56" rx="6" fill="#065f46" stroke="#0a0d12" stroke-width="2"/>
+            <text x="268.0" y="124.0" text-anchor="middle" fill="#f8fafc" font-size="12" font-weight="700" font-family="monospace">0.06</text>
+          </g>
+          <g>
+            <title>gsm8k vs legal: max chordal=0.084, max sign_conflict=0.794</title>
+            <rect x="296" y="92" width="56" height="56" rx="6" fill="#065f46" stroke="#0a0d12" stroke-width="2"/>
+            <text x="324.0" y="124.0" text-anchor="middle" fill="#f8fafc" font-size="12" font-weight="700" font-family="monospace">0.08</text>
+          </g>
+          <g>
+            <title>gsm8k vs customer_support: max chordal=0.064, max sign_conflict=0.772</title>
+            <rect x="352" y="92" width="56" height="56" rx="6" fill="#065f46" stroke="#0a0d12" stroke-width="2"/>
+            <text x="380.0" y="124.0" text-anchor="middle" fill="#f8fafc" font-size="12" font-weight="700" font-family="monospace">0.06</text>
+          </g>
+          <g>
+            <title>wikisql vs magicoder: max chordal=0.051, max sign_conflict=0.835</title>
+            <rect x="128" y="148" width="56" height="56" rx="6" fill="#065f46" stroke="#0a0d12" stroke-width="2"/>
+            <text x="156.0" y="180.0" text-anchor="middle" fill="#f8fafc" font-size="12" font-weight="700" font-family="monospace">0.05</text>
+          </g>
+          <g>
+            <title>wikisql vs gsm8k: max chordal=0.055, max sign_conflict=0.884</title>
+            <rect x="184" y="148" width="56" height="56" rx="6" fill="#065f46" stroke="#0a0d12" stroke-width="2"/>
+            <text x="212.0" y="180.0" text-anchor="middle" fill="#f8fafc" font-size="12" font-weight="700" font-family="monospace">0.06</text>
+          </g>
+          <g>
+            <title>wikisql (self)</title>
+            <rect x="240" y="148" width="56" height="56" rx="6" fill="#1e293b" stroke="#0a0d12" stroke-width="2"/>
+            <text x="268.0" y="180.0" text-anchor="middle" fill="#f8fafc" font-size="12" font-weight="700" font-family="monospace">1.00</text>
+          </g>
+          <g>
+            <title>wikisql vs legal: max chordal=0.048, max sign_conflict=0.752</title>
+            <rect x="296" y="148" width="56" height="56" rx="6" fill="#065f46" stroke="#0a0d12" stroke-width="2"/>
+            <text x="324.0" y="180.0" text-anchor="middle" fill="#f8fafc" font-size="12" font-weight="700" font-family="monospace">0.05</text>
+          </g>
+          <g>
+            <title>wikisql vs customer_support: max chordal=0.053, max sign_conflict=0.786</title>
+            <rect x="352" y="148" width="56" height="56" rx="6" fill="#065f46" stroke="#0a0d12" stroke-width="2"/>
+            <text x="380.0" y="180.0" text-anchor="middle" fill="#f8fafc" font-size="12" font-weight="700" font-family="monospace">0.05</text>
+          </g>
+          <g>
+            <title>legal vs magicoder: max chordal=0.070, max sign_conflict=0.836</title>
+            <rect x="128" y="204" width="56" height="56" rx="6" fill="#065f46" stroke="#0a0d12" stroke-width="2"/>
+            <text x="156.0" y="236.0" text-anchor="middle" fill="#f8fafc" font-size="12" font-weight="700" font-family="monospace">0.07</text>
+          </g>
+          <g>
+            <title>legal vs gsm8k: max chordal=0.084, max sign_conflict=0.794</title>
+            <rect x="184" y="204" width="56" height="56" rx="6" fill="#065f46" stroke="#0a0d12" stroke-width="2"/>
+            <text x="212.0" y="236.0" text-anchor="middle" fill="#f8fafc" font-size="12" font-weight="700" font-family="monospace">0.08</text>
+          </g>
+          <g>
+            <title>legal vs wikisql: max chordal=0.048, max sign_conflict=0.752</title>
+            <rect x="240" y="204" width="56" height="56" rx="6" fill="#065f46" stroke="#0a0d12" stroke-width="2"/>
+            <text x="268.0" y="236.0" text-anchor="middle" fill="#f8fafc" font-size="12" font-weight="700" font-family="monospace">0.05</text>
+          </g>
+          <g>
+            <title>legal (self)</title>
+            <rect x="296" y="204" width="56" height="56" rx="6" fill="#1e293b" stroke="#0a0d12" stroke-width="2"/>
+            <text x="324.0" y="236.0" text-anchor="middle" fill="#f8fafc" font-size="12" font-weight="700" font-family="monospace">1.00</text>
+          </g>
+          <g>
+            <title>legal vs customer_support: max chordal=0.075, max sign_conflict=0.802</title>
+            <rect x="352" y="204" width="56" height="56" rx="6" fill="#065f46" stroke="#0a0d12" stroke-width="2"/>
+            <text x="380.0" y="236.0" text-anchor="middle" fill="#f8fafc" font-size="12" font-weight="700" font-family="monospace">0.07</text>
+          </g>
+          <g>
+            <title>customer_support vs magicoder: max chordal=0.101, max sign_conflict=0.941</title>
+            <rect x="128" y="260" width="56" height="56" rx="6" fill="#065f46" stroke="#0a0d12" stroke-width="2"/>
+            <text x="156.0" y="292.0" text-anchor="middle" fill="#f8fafc" font-size="12" font-weight="700" font-family="monospace">0.10</text>
+          </g>
+          <g>
+            <title>customer_support vs gsm8k: max chordal=0.064, max sign_conflict=0.772</title>
+            <rect x="184" y="260" width="56" height="56" rx="6" fill="#065f46" stroke="#0a0d12" stroke-width="2"/>
+            <text x="212.0" y="292.0" text-anchor="middle" fill="#f8fafc" font-size="12" font-weight="700" font-family="monospace">0.06</text>
+          </g>
+          <g>
+            <title>customer_support vs wikisql: max chordal=0.053, max sign_conflict=0.786</title>
+            <rect x="240" y="260" width="56" height="56" rx="6" fill="#065f46" stroke="#0a0d12" stroke-width="2"/>
+            <text x="268.0" y="292.0" text-anchor="middle" fill="#f8fafc" font-size="12" font-weight="700" font-family="monospace">0.05</text>
+          </g>
+          <g>
+            <title>customer_support vs legal: max chordal=0.075, max sign_conflict=0.802</title>
+            <rect x="296" y="260" width="56" height="56" rx="6" fill="#065f46" stroke="#0a0d12" stroke-width="2"/>
+            <text x="324.0" y="292.0" text-anchor="middle" fill="#f8fafc" font-size="12" font-weight="700" font-family="monospace">0.07</text>
+          </g>
+          <g>
+            <title>customer_support (self)</title>
+            <rect x="352" y="260" width="56" height="56" rx="6" fill="#1e293b" stroke="#0a0d12" stroke-width="2"/>
+            <text x="380.0" y="292.0" text-anchor="middle" fill="#f8fafc" font-size="12" font-weight="700" font-family="monospace">1.00</text>
+          </g>
+        </svg>
+      </div>
+      <div class="muted" style="margin-top:12px;margin-bottom:6px;font-size:12px;">
+        Top Shared-Layer Collisions (showing 24 of 640):
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>Pair</th>
+            <th>Layer</th>
+            <th>Chordal Sim</th>
+            <th>Row Sim</th>
+            <th>Geodesic Dist</th>
+            <th>Sign Conflict</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="mono">magicoder &harr; customer_support</td>
+            <td class="mono">base_model.model.model.layers.31.self_attn.v_proj</td>
+            <td class="mono">0.1008</td>
+            <td class="mono">0.9090</td>
+            <td class="mono">3.7451</td>
+            <td class="mono">0.0341</td>
+          </tr>
+          <tr>
+            <td class="mono">gsm8k &harr; legal</td>
+            <td class="mono">base_model.model.model.layers.0.self_attn.q_proj</td>
+            <td class="mono">0.0842</td>
+            <td class="mono">0.8612</td>
+            <td class="mono">3.7788</td>
+            <td class="mono">0.0396</td>
+          </tr>
+          <tr>
+            <td class="mono">magicoder &harr; gsm8k</td>
+            <td class="mono">base_model.model.model.layers.0.self_attn.q_proj</td>
+            <td class="mono">0.0830</td>
+            <td class="mono">0.9000</td>
+            <td class="mono">3.7836</td>
+            <td class="mono">0.0745</td>
+          </tr>
+          <tr>
+            <td class="mono">legal &harr; customer_support</td>
+            <td class="mono">base_model.model.model.layers.31.self_attn.v_proj</td>
+            <td class="mono">0.0746</td>
+            <td class="mono">0.8498</td>
+            <td class="mono">3.8357</td>
+            <td class="mono">0.0195</td>
+          </tr>
+          <tr>
+            <td class="mono">magicoder &harr; customer_support</td>
+            <td class="mono">base_model.model.model.layers.1.self_attn.q_proj</td>
+            <td class="mono">0.0702</td>
+            <td class="mono">0.9718</td>
+            <td class="mono">3.8197</td>
+            <td class="mono">0.5941</td>
+          </tr>
+          <tr>
+            <td class="mono">magicoder &harr; legal</td>
+            <td class="mono">base_model.model.model.layers.0.self_attn.q_proj</td>
+            <td class="mono">0.0697</td>
+            <td class="mono">0.9276</td>
+            <td class="mono">3.8319</td>
+            <td class="mono">0.0239</td>
+          </tr>
+          <tr>
+            <td class="mono">magicoder &harr; customer_support</td>
+            <td class="mono">base_model.model.model.layers.30.self_attn.v_proj</td>
+            <td class="mono">0.0691</td>
+            <td class="mono">0.8190</td>
+            <td class="mono">3.8212</td>
+            <td class="mono">0.0743</td>
+          </tr>
+          <tr>
+            <td class="mono">magicoder &harr; customer_support</td>
+            <td class="mono">base_model.model.model.layers.29.self_attn.v_proj</td>
+            <td class="mono">0.0676</td>
+            <td class="mono">0.8890</td>
+            <td class="mono">3.9055</td>
+            <td class="mono">0.0347</td>
+          </tr>
+          <tr>
+            <td class="mono">legal &harr; customer_support</td>
+            <td class="mono">base_model.model.model.layers.29.self_attn.v_proj</td>
+            <td class="mono">0.0672</td>
+            <td class="mono">0.8221</td>
+            <td class="mono">3.8349</td>
+            <td class="mono">0.0287</td>
+          </tr>
+          <tr>
+            <td class="mono">magicoder &harr; legal</td>
+            <td class="mono">base_model.model.model.layers.1.self_attn.q_proj</td>
+            <td class="mono">0.0651</td>
+            <td class="mono">0.8741</td>
+            <td class="mono">3.8334</td>
+            <td class="mono">0.2551</td>
+          </tr>
+          <tr>
+            <td class="mono">gsm8k &harr; customer_support</td>
+            <td class="mono">base_model.model.model.layers.31.self_attn.v_proj</td>
+            <td class="mono">0.0645</td>
+            <td class="mono">0.6968</td>
+            <td class="mono">3.9295</td>
+            <td class="mono">0.1341</td>
+          </tr>
+          <tr>
+            <td class="mono">magicoder &harr; gsm8k</td>
+            <td class="mono">base_model.model.model.layers.1.self_attn.q_proj</td>
+            <td class="mono">0.0627</td>
+            <td class="mono">0.7659</td>
+            <td class="mono">3.8545</td>
+            <td class="mono">0.2406</td>
+          </tr>
+          <tr>
+            <td class="mono">magicoder &harr; gsm8k</td>
+            <td class="mono">base_model.model.model.layers.31.self_attn.v_proj</td>
+            <td class="mono">0.0608</td>
+            <td class="mono">0.7143</td>
+            <td class="mono">3.9446</td>
+            <td class="mono">0.0396</td>
+          </tr>
+          <tr>
+            <td class="mono">magicoder &harr; gsm8k</td>
+            <td class="mono">base_model.model.model.layers.29.self_attn.v_proj</td>
+            <td class="mono">0.0601</td>
+            <td class="mono">0.7366</td>
+            <td class="mono">3.9255</td>
+            <td class="mono">0.0048</td>
+          </tr>
+          <tr>
+            <td class="mono">gsm8k &harr; customer_support</td>
+            <td class="mono">base_model.model.model.layers.30.self_attn.v_proj</td>
+            <td class="mono">0.0586</td>
+            <td class="mono">0.6646</td>
+            <td class="mono">3.9372</td>
+            <td class="mono">0.3035</td>
+          </tr>
+          <tr>
+            <td class="mono">gsm8k &harr; customer_support</td>
+            <td class="mono">base_model.model.model.layers.1.self_attn.q_proj</td>
+            <td class="mono">0.0581</td>
+            <td class="mono">0.7690</td>
+            <td class="mono">3.8316</td>
+            <td class="mono">0.3924</td>
+          </tr>
+          <tr>
+            <td class="mono">legal &harr; customer_support</td>
+            <td class="mono">base_model.model.model.layers.30.self_attn.v_proj</td>
+            <td class="mono">0.0575</td>
+            <td class="mono">0.8039</td>
+            <td class="mono">3.9095</td>
+            <td class="mono">0.0481</td>
+          </tr>
+          <tr>
+            <td class="mono">magicoder &harr; customer_support</td>
+            <td class="mono">base_model.model.model.layers.0.self_attn.q_proj</td>
+            <td class="mono">0.0569</td>
+            <td class="mono">0.9769</td>
+            <td class="mono">3.8868</td>
+            <td class="mono">0.9406</td>
+          </tr>
+          <tr>
+            <td class="mono">gsm8k &harr; customer_support</td>
+            <td class="mono">base_model.model.model.layers.0.self_attn.q_proj</td>
+            <td class="mono">0.0567</td>
+            <td class="mono">0.8959</td>
+            <td class="mono">3.8815</td>
+            <td class="mono">0.5930</td>
+          </tr>
+          <tr>
+            <td class="mono">magicoder &harr; customer_support</td>
+            <td class="mono">base_model.model.model.layers.28.self_attn.v_proj</td>
+            <td class="mono">0.0566</td>
+            <td class="mono">0.8781</td>
+            <td class="mono">3.9066</td>
+            <td class="mono">0.0217</td>
+          </tr>
+          <tr>
+            <td class="mono">gsm8k &harr; customer_support</td>
+            <td class="mono">base_model.model.model.layers.29.self_attn.v_proj</td>
+            <td class="mono">0.0554</td>
+            <td class="mono">0.6977</td>
+            <td class="mono">3.9812</td>
+            <td class="mono">0.0805</td>
+          </tr>
+          <tr>
+            <td class="mono">magicoder &harr; gsm8k</td>
+            <td class="mono">base_model.model.model.layers.30.self_attn.v_proj</td>
+            <td class="mono">0.0552</td>
+            <td class="mono">0.6437</td>
+            <td class="mono">3.9483</td>
+            <td class="mono">0.0623</td>
+          </tr>
+          <tr>
+            <td class="mono">gsm8k &harr; wikisql</td>
+            <td class="mono">base_model.model.model.layers.1.self_attn.q_proj</td>
+            <td class="mono">0.0551</td>
+            <td class="mono">0.4471</td>
+            <td class="mono">3.8780</td>
+            <td class="mono">0.4119</td>
+          </tr>
+          <tr>
+            <td class="mono">gsm8k &harr; legal</td>
+            <td class="mono">base_model.model.model.layers.1.self_attn.q_proj</td>
+            <td class="mono">0.0536</td>
+            <td class="mono">0.6924</td>
+            <td class="mono">3.8968</td>
+            <td class="mono">0.4572</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="section">
+      <h2>
+        <span>Per-Layer Effective Rank Utilization (r_eff / r)</span>
+        <span class="mono muted">Showing 40 of 320 layer(s) &middot; dashed threshold=0.20</span>
+      </h2>
+      <div class="chart-wrap">
+        <svg width="1404" height="168" viewBox="0 0 1404 168" role="img" aria-label="Effective rank utilization bar chart">
+          <line x1="20" y1="26" x2="1390" y2="26" stroke="#1e293b" stroke-width="1"/>
+          <line x1="20" y1="106" x2="1390" y2="106" stroke="#ef4444" stroke-width="1" stroke-dasharray="4 3"/>
+          <line x1="20" y1="126" x2="1390" y2="126" stroke="#253247" stroke-width="1"/>
+          <text x="16" y="30" text-anchor="end" fill="#64748b" font-size="9" font-family="monospace">1.0</text>
+          <text x="16" y="109" text-anchor="end" fill="#ef4444" font-size="9" font-family="monospace">0.2</text>
+          <text x="16" y="130" text-anchor="end" fill="#64748b" font-size="9" font-family="monospace">0.0</text>
+          <g>
+            <title>magicoder | base_model.model.model.layers.19.self_attn.q_proj: r_eff=1.17/8, ||dW||_2=0.2777</title>
+            <rect x="28" y="111" width="24" height="15" rx="3" fill="#ef4444"/>
+            <text x="40.0" y="106" text-anchor="middle" fill="#cbd5e1" font-size="9" font-family="monospace">15%</text>
+            <text x="40.0" y="143" text-anchor="middle" fill="#93a4bd" font-size="9" font-family="monospace">q_pro</text>
+          </g>
+          <g>
+            <title>magicoder | base_model.model.model.layers.19.self_attn.v_proj: r_eff=1.17/8, ||dW||_2=0.1778</title>
+            <rect x="62" y="111" width="24" height="15" rx="3" fill="#ef4444"/>
+            <text x="74.0" y="106" text-anchor="middle" fill="#cbd5e1" font-size="9" font-family="monospace">15%</text>
+            <text x="74.0" y="143" text-anchor="middle" fill="#93a4bd" font-size="9" font-family="monospace">v_pro</text>
+          </g>
+          <g>
+            <title>magicoder | base_model.model.model.layers.23.self_attn.q_proj: r_eff=1.13/8, ||dW||_2=0.4391</title>
+            <rect x="96" y="112" width="24" height="14" rx="3" fill="#ef4444"/>
+            <text x="108.0" y="107" text-anchor="middle" fill="#cbd5e1" font-size="9" font-family="monospace">14%</text>
+            <text x="108.0" y="143" text-anchor="middle" fill="#93a4bd" font-size="9" font-family="monospace">q_pro</text>
+          </g>
+          <g>
+            <title>magicoder | base_model.model.model.layers.23.self_attn.v_proj: r_eff=1.03/8, ||dW||_2=0.2735</title>
+            <rect x="130" y="113" width="24" height="13" rx="3" fill="#ef4444"/>
+            <text x="142.0" y="108" text-anchor="middle" fill="#cbd5e1" font-size="9" font-family="monospace">13%</text>
+            <text x="142.0" y="143" text-anchor="middle" fill="#93a4bd" font-size="9" font-family="monospace">v_pro</text>
+          </g>
+          <g>
+            <title>magicoder | base_model.model.model.layers.24.self_attn.v_proj: r_eff=1.05/8, ||dW||_2=0.2197</title>
+            <rect x="164" y="113" width="24" height="13" rx="3" fill="#ef4444"/>
+            <text x="176.0" y="108" text-anchor="middle" fill="#cbd5e1" font-size="9" font-family="monospace">13%</text>
+            <text x="176.0" y="143" text-anchor="middle" fill="#93a4bd" font-size="9" font-family="monospace">v_pro</text>
+          </g>
+          <g>
+            <title>magicoder | base_model.model.model.layers.25.self_attn.q_proj: r_eff=1.14/8, ||dW||_2=0.3883</title>
+            <rect x="198" y="112" width="24" height="14" rx="3" fill="#ef4444"/>
+            <text x="210.0" y="107" text-anchor="middle" fill="#cbd5e1" font-size="9" font-family="monospace">14%</text>
+            <text x="210.0" y="143" text-anchor="middle" fill="#93a4bd" font-size="9" font-family="monospace">q_pro</text>
+          </g>
+          <g>
+            <title>magicoder | base_model.model.model.layers.25.self_attn.v_proj: r_eff=1.06/8, ||dW||_2=0.2455</title>
+            <rect x="232" y="113" width="24" height="13" rx="3" fill="#ef4444"/>
+            <text x="244.0" y="108" text-anchor="middle" fill="#cbd5e1" font-size="9" font-family="monospace">13%</text>
+            <text x="244.0" y="143" text-anchor="middle" fill="#93a4bd" font-size="9" font-family="monospace">v_pro</text>
+          </g>
+          <g>
+            <title>magicoder | base_model.model.model.layers.26.self_attn.q_proj: r_eff=1.11/8, ||dW||_2=0.4644</title>
+            <rect x="266" y="112" width="24" height="14" rx="3" fill="#ef4444"/>
+            <text x="278.0" y="107" text-anchor="middle" fill="#cbd5e1" font-size="9" font-family="monospace">14%</text>
+            <text x="278.0" y="143" text-anchor="middle" fill="#93a4bd" font-size="9" font-family="monospace">q_pro</text>
+          </g>
+          <g>
+            <title>magicoder | base_model.model.model.layers.26.self_attn.v_proj: r_eff=1.07/8, ||dW||_2=0.2723</title>
+            <rect x="300" y="113" width="24" height="13" rx="3" fill="#ef4444"/>
+            <text x="312.0" y="108" text-anchor="middle" fill="#cbd5e1" font-size="9" font-family="monospace">13%</text>
+            <text x="312.0" y="143" text-anchor="middle" fill="#93a4bd" font-size="9" font-family="monospace">v_pro</text>
+          </g>
+          <g>
+            <title>magicoder | base_model.model.model.layers.27.self_attn.q_proj: r_eff=1.06/8, ||dW||_2=0.4738</title>
+            <rect x="334" y="113" width="24" height="13" rx="3" fill="#ef4444"/>
+            <text x="346.0" y="108" text-anchor="middle" fill="#cbd5e1" font-size="9" font-family="monospace">13%</text>
+            <text x="346.0" y="143" text-anchor="middle" fill="#93a4bd" font-size="9" font-family="monospace">q_pro</text>
+          </g>
+          <g>
+            <title>magicoder | base_model.model.model.layers.27.self_attn.v_proj: r_eff=1.04/8, ||dW||_2=0.3273</title>
+            <rect x="368" y="113" width="24" height="13" rx="3" fill="#ef4444"/>
+            <text x="380.0" y="108" text-anchor="middle" fill="#cbd5e1" font-size="9" font-family="monospace">13%</text>
+            <text x="380.0" y="143" text-anchor="middle" fill="#93a4bd" font-size="9" font-family="monospace">v_pro</text>
+          </g>
+          <g>
+            <title>magicoder | base_model.model.model.layers.28.self_attn.q_proj: r_eff=1.11/8, ||dW||_2=0.5355</title>
+            <rect x="402" y="112" width="24" height="14" rx="3" fill="#ef4444"/>
+            <text x="414.0" y="107" text-anchor="middle" fill="#cbd5e1" font-size="9" font-family="monospace">14%</text>
+            <text x="414.0" y="143" text-anchor="middle" fill="#93a4bd" font-size="9" font-family="monospace">q_pro</text>
+          </g>
+          <g>
+            <title>magicoder | base_model.model.model.layers.28.self_attn.v_proj: r_eff=1.03/8, ||dW||_2=0.4042</title>
+            <rect x="436" y="113" width="24" height="13" rx="3" fill="#ef4444"/>
+            <text x="448.0" y="108" text-anchor="middle" fill="#cbd5e1" font-size="9" font-family="monospace">13%</text>
+            <text x="448.0" y="143" text-anchor="middle" fill="#93a4bd" font-size="9" font-family="monospace">v_pro</text>
+          </g>
+          <g>
+            <title>magicoder | base_model.model.model.layers.29.self_attn.v_proj: r_eff=1.11/8, ||dW||_2=0.2795</title>
+            <rect x="470" y="112" width="24" height="14" rx="3" fill="#ef4444"/>
+            <text x="482.0" y="107" text-anchor="middle" fill="#cbd5e1" font-size="9" font-family="monospace">14%</text>
+            <text x="482.0" y="143" text-anchor="middle" fill="#93a4bd" font-size="9" font-family="monospace">v_pro</text>
+          </g>
+          <g>
+            <title>magicoder | base_model.model.model.layers.30.self_attn.q_proj: r_eff=1.07/8, ||dW||_2=0.6843</title>
+            <rect x="504" y="113" width="24" height="13" rx="3" fill="#ef4444"/>
+            <text x="516.0" y="108" text-anchor="middle" fill="#cbd5e1" font-size="9" font-family="monospace">13%</text>
+            <text x="516.0" y="143" text-anchor="middle" fill="#93a4bd" font-size="9" font-family="monospace">q_pro</text>
+          </g>
+          <g>
+            <title>magicoder | base_model.model.model.layers.30.self_attn.v_proj: r_eff=1.08/8, ||dW||_2=0.4392</title>
+            <rect x="538" y="112" width="24" height="14" rx="3" fill="#ef4444"/>
+            <text x="550.0" y="107" text-anchor="middle" fill="#cbd5e1" font-size="9" font-family="monospace">14%</text>
+            <text x="550.0" y="143" text-anchor="middle" fill="#93a4bd" font-size="9" font-family="monospace">v_pro</text>
+          </g>
+          <g>
+            <title>magicoder | base_model.model.model.layers.31.self_attn.v_proj: r_eff=1.09/8, ||dW||_2=0.2470</title>
+            <rect x="572" y="112" width="24" height="14" rx="3" fill="#ef4444"/>
+            <text x="584.0" y="107" text-anchor="middle" fill="#cbd5e1" font-size="9" font-family="monospace">14%</text>
+            <text x="584.0" y="143" text-anchor="middle" fill="#93a4bd" font-size="9" font-family="monospace">v_pro</text>
+          </g>
+          <g>
+            <title>gsm8k | base_model.model.model.layers.28.self_attn.v_proj: r_eff=1.14/8, ||dW||_2=1.1092</title>
+            <rect x="606" y="112" width="24" height="14" rx="3" fill="#ef4444"/>
+            <text x="618.0" y="107" text-anchor="middle" fill="#cbd5e1" font-size="9" font-family="monospace">14%</text>
+            <text x="618.0" y="143" text-anchor="middle" fill="#93a4bd" font-size="9" font-family="monospace">v_pro</text>
+          </g>
+          <g>
+            <title>wikisql | base_model.model.model.layers.22.self_attn.q_proj: r_eff=1.07/8, ||dW||_2=3.5313</title>
+            <rect x="640" y="113" width="24" height="13" rx="3" fill="#ef4444"/>
+            <text x="652.0" y="108" text-anchor="middle" fill="#cbd5e1" font-size="9" font-family="monospace">13%</text>
+            <text x="652.0" y="143" text-anchor="middle" fill="#93a4bd" font-size="9" font-family="monospace">q_pro</text>
+          </g>
+          <g>
+            <title>wikisql | base_model.model.model.layers.27.self_attn.q_proj: r_eff=1.16/8, ||dW||_2=3.6480</title>
+            <rect x="674" y="112" width="24" height="14" rx="3" fill="#ef4444"/>
+            <text x="686.0" y="107" text-anchor="middle" fill="#cbd5e1" font-size="9" font-family="monospace">14%</text>
+            <text x="686.0" y="143" text-anchor="middle" fill="#93a4bd" font-size="9" font-family="monospace">q_pro</text>
+          </g>
+          <g>
+            <title>wikisql | base_model.model.model.layers.31.self_attn.v_proj: r_eff=1.11/8, ||dW||_2=1.4716</title>
+            <rect x="708" y="112" width="24" height="14" rx="3" fill="#ef4444"/>
+            <text x="720.0" y="107" text-anchor="middle" fill="#cbd5e1" font-size="9" font-family="monospace">14%</text>
+            <text x="720.0" y="143" text-anchor="middle" fill="#93a4bd" font-size="9" font-family="monospace">v_pro</text>
+          </g>
+          <g>
+            <title>legal | base_model.model.model.layers.16.self_attn.q_proj: r_eff=1.11/8, ||dW||_2=0.6508</title>
+            <rect x="742" y="112" width="24" height="14" rx="3" fill="#ef4444"/>
+            <text x="754.0" y="107" text-anchor="middle" fill="#cbd5e1" font-size="9" font-family="monospace">14%</text>
+            <text x="754.0" y="143" text-anchor="middle" fill="#93a4bd" font-size="9" font-family="monospace">q_pro</text>
+          </g>
+          <g>
+            <title>legal | base_model.model.model.layers.17.self_attn.v_proj: r_eff=1.16/8, ||dW||_2=0.3557</title>
+            <rect x="776" y="112" width="24" height="14" rx="3" fill="#ef4444"/>
+            <text x="788.0" y="107" text-anchor="middle" fill="#cbd5e1" font-size="9" font-family="monospace">14%</text>
+            <text x="788.0" y="143" text-anchor="middle" fill="#93a4bd" font-size="9" font-family="monospace">v_pro</text>
+          </g>
+          <g>
+            <title>legal | base_model.model.model.layers.18.self_attn.q_proj: r_eff=1.12/8, ||dW||_2=0.7482</title>
+            <rect x="810" y="112" width="24" height="14" rx="3" fill="#ef4444"/>
+            <text x="822.0" y="107" text-anchor="middle" fill="#cbd5e1" font-size="9" font-family="monospace">14%</text>
+            <text x="822.0" y="143" text-anchor="middle" fill="#93a4bd" font-size="9" font-family="monospace">q_pro</text>
+          </g>
+          <g>
+            <title>legal | base_model.model.model.layers.21.self_attn.v_proj: r_eff=1.07/8, ||dW||_2=0.5696</title>
+            <rect x="844" y="113" width="24" height="13" rx="3" fill="#ef4444"/>
+            <text x="856.0" y="108" text-anchor="middle" fill="#cbd5e1" font-size="9" font-family="monospace">13%</text>
+            <text x="856.0" y="143" text-anchor="middle" fill="#93a4bd" font-size="9" font-family="monospace">v_pro</text>
+          </g>
+          <g>
+            <title>legal | base_model.model.model.layers.24.self_attn.v_proj: r_eff=1.12/8, ||dW||_2=0.4315</title>
+            <rect x="878" y="112" width="24" height="14" rx="3" fill="#ef4444"/>
+            <text x="890.0" y="107" text-anchor="middle" fill="#cbd5e1" font-size="9" font-family="monospace">14%</text>
+            <text x="890.0" y="143" text-anchor="middle" fill="#93a4bd" font-size="9" font-family="monospace">v_pro</text>
+          </g>
+          <g>
+            <title>legal | base_model.model.model.layers.25.self_attn.v_proj: r_eff=1.17/8, ||dW||_2=0.4504</title>
+            <rect x="912" y="111" width="24" height="15" rx="3" fill="#ef4444"/>
+            <text x="924.0" y="106" text-anchor="middle" fill="#cbd5e1" font-size="9" font-family="monospace">15%</text>
+            <text x="924.0" y="143" text-anchor="middle" fill="#93a4bd" font-size="9" font-family="monospace">v_pro</text>
+          </g>
+          <g>
+            <title>legal | base_model.model.model.layers.26.self_attn.v_proj: r_eff=1.12/8, ||dW||_2=0.4165</title>
+            <rect x="946" y="112" width="24" height="14" rx="3" fill="#ef4444"/>
+            <text x="958.0" y="107" text-anchor="middle" fill="#cbd5e1" font-size="9" font-family="monospace">14%</text>
+            <text x="958.0" y="143" text-anchor="middle" fill="#93a4bd" font-size="9" font-family="monospace">v_pro</text>
+          </g>
+          <g>
+            <title>legal | base_model.model.model.layers.27.self_attn.q_proj: r_eff=1.14/8, ||dW||_2=0.9396</title>
+            <rect x="980" y="112" width="24" height="14" rx="3" fill="#ef4444"/>
+            <text x="992.0" y="107" text-anchor="middle" fill="#cbd5e1" font-size="9" font-family="monospace">14%</text>
+            <text x="992.0" y="143" text-anchor="middle" fill="#93a4bd" font-size="9" font-family="monospace">q_pro</text>
+          </g>
+          <g>
+            <title>legal | base_model.model.model.layers.27.self_attn.v_proj: r_eff=1.03/8, ||dW||_2=0.4815</title>
+            <rect x="1014" y="113" width="24" height="13" rx="3" fill="#ef4444"/>
+            <text x="1026.0" y="108" text-anchor="middle" fill="#cbd5e1" font-size="9" font-family="monospace">13%</text>
+            <text x="1026.0" y="143" text-anchor="middle" fill="#93a4bd" font-size="9" font-family="monospace">v_pro</text>
+          </g>
+          <g>
+            <title>legal | base_model.model.model.layers.28.self_attn.v_proj: r_eff=1.04/8, ||dW||_2=0.5258</title>
+            <rect x="1048" y="113" width="24" height="13" rx="3" fill="#ef4444"/>
+            <text x="1060.0" y="108" text-anchor="middle" fill="#cbd5e1" font-size="9" font-family="monospace">13%</text>
+            <text x="1060.0" y="143" text-anchor="middle" fill="#93a4bd" font-size="9" font-family="monospace">v_pro</text>
+          </g>
+          <g>
+            <title>legal | base_model.model.model.layers.31.self_attn.v_proj: r_eff=1.05/8, ||dW||_2=0.5522</title>
+            <rect x="1082" y="113" width="24" height="13" rx="3" fill="#ef4444"/>
+            <text x="1094.0" y="108" text-anchor="middle" fill="#cbd5e1" font-size="9" font-family="monospace">13%</text>
+            <text x="1094.0" y="143" text-anchor="middle" fill="#93a4bd" font-size="9" font-family="monospace">v_pro</text>
+          </g>
+          <g>
+            <title>customer_support | base_model.model.model.layers.16.self_attn.v_proj: r_eff=1.14/8, ||dW||_2=0.2468</title>
+            <rect x="1116" y="112" width="24" height="14" rx="3" fill="#ef4444"/>
+            <text x="1128.0" y="107" text-anchor="middle" fill="#cbd5e1" font-size="9" font-family="monospace">14%</text>
+            <text x="1128.0" y="143" text-anchor="middle" fill="#93a4bd" font-size="9" font-family="monospace">v_pro</text>
+          </g>
+          <g>
+            <title>customer_support | base_model.model.model.layers.20.self_attn.q_proj: r_eff=1.08/8, ||dW||_2=0.5427</title>
+            <rect x="1150" y="113" width="24" height="13" rx="3" fill="#ef4444"/>
+            <text x="1162.0" y="108" text-anchor="middle" fill="#cbd5e1" font-size="9" font-family="monospace">13%</text>
+            <text x="1162.0" y="143" text-anchor="middle" fill="#93a4bd" font-size="9" font-family="monospace">q_pro</text>
+          </g>
+          <g>
+            <title>customer_support | base_model.model.model.layers.23.self_attn.q_proj: r_eff=1.14/8, ||dW||_2=0.5851</title>
+            <rect x="1184" y="112" width="24" height="14" rx="3" fill="#ef4444"/>
+            <text x="1196.0" y="107" text-anchor="middle" fill="#cbd5e1" font-size="9" font-family="monospace">14%</text>
+            <text x="1196.0" y="143" text-anchor="middle" fill="#93a4bd" font-size="9" font-family="monospace">q_pro</text>
+          </g>
+          <g>
+            <title>customer_support | base_model.model.model.layers.24.self_attn.v_proj: r_eff=1.15/8, ||dW||_2=0.2932</title>
+            <rect x="1218" y="112" width="24" height="14" rx="3" fill="#ef4444"/>
+            <text x="1230.0" y="107" text-anchor="middle" fill="#cbd5e1" font-size="9" font-family="monospace">14%</text>
+            <text x="1230.0" y="143" text-anchor="middle" fill="#93a4bd" font-size="9" font-family="monospace">v_pro</text>
+          </g>
+          <g>
+            <title>customer_support | base_model.model.model.layers.26.self_attn.q_proj: r_eff=1.12/8, ||dW||_2=0.5831</title>
+            <rect x="1252" y="112" width="24" height="14" rx="3" fill="#ef4444"/>
+            <text x="1264.0" y="107" text-anchor="middle" fill="#cbd5e1" font-size="9" font-family="monospace">14%</text>
+            <text x="1264.0" y="143" text-anchor="middle" fill="#93a4bd" font-size="9" font-family="monospace">q_pro</text>
+          </g>
+          <g>
+            <title>customer_support | base_model.model.model.layers.29.self_attn.q_proj: r_eff=1.14/8, ||dW||_2=0.6157</title>
+            <rect x="1286" y="112" width="24" height="14" rx="3" fill="#ef4444"/>
+            <text x="1298.0" y="107" text-anchor="middle" fill="#cbd5e1" font-size="9" font-family="monospace">14%</text>
+            <text x="1298.0" y="143" text-anchor="middle" fill="#93a4bd" font-size="9" font-family="monospace">q_pro</text>
+          </g>
+          <g>
+            <title>customer_support | base_model.model.model.layers.29.self_attn.v_proj: r_eff=1.11/8, ||dW||_2=0.3506</title>
+            <rect x="1320" y="112" width="24" height="14" rx="3" fill="#ef4444"/>
+            <text x="1332.0" y="107" text-anchor="middle" fill="#cbd5e1" font-size="9" font-family="monospace">14%</text>
+            <text x="1332.0" y="143" text-anchor="middle" fill="#93a4bd" font-size="9" font-family="monospace">v_pro</text>
+          </g>
+          <g>
+            <title>customer_support | base_model.model.model.layers.31.self_attn.v_proj: r_eff=1.15/8, ||dW||_2=0.3879</title>
+            <rect x="1354" y="112" width="24" height="14" rx="3" fill="#ef4444"/>
+            <text x="1366.0" y="107" text-anchor="middle" fill="#cbd5e1" font-size="9" font-family="monospace">14%</text>
+            <text x="1366.0" y="143" text-anchor="middle" fill="#93a4bd" font-size="9" font-family="monospace">v_pro</text>
+          </g>
+        </svg>
+      </div>
+    </section>
+
+    <section class="section">
+      <h2>
+        <span>KnOTS Joint-SVD Merge Diagnostics</span>
+        <span class="mono muted">knots_ties</span>
+      </h2>
+      <div class="kpi-grid">
+        <div class="kpi">
+          <div class="kpi-label">Target Rank</div>
+          <div class="kpi-val">r=16</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Singular Energy Retained</div>
+          <div class="kpi-val">99.06%</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Mean Reconstruction RMSE</div>
+          <div class="kpi-val">0.000549</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Sign Conflict Reduction</div>
+          <div class="kpi-val">-76.33%</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Output SHA-256</div>
+          <div class="kpi-val" style="font-size:13px;">3cfa786ec14b1ba3...</div>
+        </div>
+      </div>
+      <div class="muted mono" style="margin-top:10px;">
+        Adapters Merged: magicoder, gsm8k, wikisql, legal, customer_support
+      </div>
+    </section>
+
+    <section class="section">
+      <h2>
+        <span>Audit Findings</span>
+        <span class="mono muted">7 total</span>
+      </h2>
+      <div class="filters" role="group" aria-label="Filter findings by severity">
+        <button class="filter-btn active" type="button" onclick="loraspecFilter('all', this)">All (7)</button>
+        <button class="filter-btn" type="button" onclick="loraspecFilter('high', this)">HIGH (7)</button>
+      </div>
+      <table id="findings-table">
+        <thead>
+          <tr>
+            <th>Rule</th>
+            <th>Severity</th>
+            <th>Tier</th>
+            <th>Location</th>
+            <th>Details &amp; Remediation</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr data-severity="high">
+            <td class="mono"><strong>RULE-CONF-003</strong><div class="muted">config_probe</div></td>
+            <td><span class="pill sev-high">high</span></td>
+            <td class="mono">T0</td>
+            <td class="mono">/private/tmp/loraspec-public-hub-audit/predibase__magicoder/adapter_config.json:1</td>
+            <td>
+              <div><strong>Attention-only LoRA placement omits MLP projections</strong></div>
+              <pre>Adapter &#39;magicoder&#39; targets only [&#39;q_proj&#39;, &#39;v_proj&#39;]; MLP gate/up/down projections are absent.</pre>
+              <div class="muted" style="margin-top:6px;">Remediation: Apply LoRA to all linear layers (attention + MLP) per LoRA Without Regret before multi-adapter composition.</div>
+            </td>
+          </tr>
+          <tr data-severity="high">
+            <td class="mono"><strong>RULE-CONF-003</strong><div class="muted">config_probe</div></td>
+            <td><span class="pill sev-high">high</span></td>
+            <td class="mono">T0</td>
+            <td class="mono">/private/tmp/loraspec-public-hub-audit/predibase__gsm8k/adapter_config.json:1</td>
+            <td>
+              <div><strong>Attention-only LoRA placement omits MLP projections</strong></div>
+              <pre>Adapter &#39;gsm8k&#39; targets only [&#39;q_proj&#39;, &#39;v_proj&#39;]; MLP gate/up/down projections are absent.</pre>
+              <div class="muted" style="margin-top:6px;">Remediation: Apply LoRA to all linear layers (attention + MLP) per LoRA Without Regret before multi-adapter composition.</div>
+            </td>
+          </tr>
+          <tr data-severity="high">
+            <td class="mono"><strong>RULE-CONF-003</strong><div class="muted">config_probe</div></td>
+            <td><span class="pill sev-high">high</span></td>
+            <td class="mono">T0</td>
+            <td class="mono">/private/tmp/loraspec-public-hub-audit/predibase__wikisql/adapter_config.json:1</td>
+            <td>
+              <div><strong>Attention-only LoRA placement omits MLP projections</strong></div>
+              <pre>Adapter &#39;wikisql&#39; targets only [&#39;q_proj&#39;, &#39;v_proj&#39;]; MLP gate/up/down projections are absent.</pre>
+              <div class="muted" style="margin-top:6px;">Remediation: Apply LoRA to all linear layers (attention + MLP) per LoRA Without Regret before multi-adapter composition.</div>
+            </td>
+          </tr>
+          <tr data-severity="high">
+            <td class="mono"><strong>RULE-CONF-003</strong><div class="muted">config_probe</div></td>
+            <td><span class="pill sev-high">high</span></td>
+            <td class="mono">T0</td>
+            <td class="mono">/private/tmp/loraspec-public-hub-audit/predibase__legal/adapter_config.json:1</td>
+            <td>
+              <div><strong>Attention-only LoRA placement omits MLP projections</strong></div>
+              <pre>Adapter &#39;legal&#39; targets only [&#39;q_proj&#39;, &#39;v_proj&#39;]; MLP gate/up/down projections are absent.</pre>
+              <div class="muted" style="margin-top:6px;">Remediation: Apply LoRA to all linear layers (attention + MLP) per LoRA Without Regret before multi-adapter composition.</div>
+            </td>
+          </tr>
+          <tr data-severity="high">
+            <td class="mono"><strong>RULE-CONF-003</strong><div class="muted">config_probe</div></td>
+            <td><span class="pill sev-high">high</span></td>
+            <td class="mono">T0</td>
+            <td class="mono">/private/tmp/loraspec-public-hub-audit/predibase__customer_support/adapter_config.json:1</td>
+            <td>
+              <div><strong>Attention-only LoRA placement omits MLP projections</strong></div>
+              <pre>Adapter &#39;customer_support&#39; targets only [&#39;q_proj&#39;, &#39;v_proj&#39;]; MLP gate/up/down projections are absent.</pre>
+              <div class="muted" style="margin-top:6px;">Remediation: Apply LoRA to all linear layers (attention + MLP) per LoRA Without Regret before multi-adapter composition.</div>
+            </td>
+          </tr>
+          <tr data-severity="high">
+            <td class="mono"><strong>RULE-SPEC-002</strong><div class="muted">loraspec</div></td>
+            <td><span class="pill sev-high">high</span></td>
+            <td class="mono">T1</td>
+            <td class="mono">/private/tmp/loraspec-public-hub-audit/predibase__magicoder/adapter_model.safetensors</td>
+            <td>
+              <div><strong>Severe LoRA rank collapse detected</strong></div>
+              <pre>Adapter &#39;magicoder&#39;: mean rank utilization=0.176 (threshold 0.20), 26.6% layers exceed 85% top-1 energy.</pre>
+              <div class="muted" style="margin-top:6px;">Remediation: Truncate redundant rank via SVD compression or retrain with higher LR / all-linear placement.</div>
+            </td>
+          </tr>
+          <tr data-severity="high">
+            <td class="mono"><strong>RULE-SPEC-002</strong><div class="muted">loraspec</div></td>
+            <td><span class="pill sev-high">high</span></td>
+            <td class="mono">T1</td>
+            <td class="mono">/private/tmp/loraspec-public-hub-audit/predibase__customer_support/adapter_model.safetensors</td>
+            <td>
+              <div><strong>Severe LoRA rank collapse detected</strong></div>
+              <pre>Adapter &#39;customer_support&#39;: mean rank utilization=0.199 (threshold 0.20), 12.5% layers exceed 85% top-1 energy.</pre>
+              <div class="muted" style="margin-top:6px;">Remediation: Truncate redundant rank via SVD compression or retrain with higher LR / all-linear placement.</div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <footer class="section">
+      <h2>
+        <span>RunManifest SHA-256 Verification Strip</span>
+        <span class="mono muted">schema v1.0.0</span>
+      </h2>
+      <div class="footer-grid mono">
+        <div><span class="muted">run_id:</span> f65f0d08-aec6-4fe2-8209-3653485b9138</div>
+        <div><span class="muted">loraspec_version:</span> 1.0.0</div>
+        <div><span class="muted">timestamp_utc:</span> 2026-12-03T12:35:28.120739+00:00</div>
+        <div><span class="muted">host:</span> darwin/arm64</div>
+        <div><span class="muted">backend:</span> torch_mps</div>
+        <div><span class="muted">git_sha:</span> n/a</div>
+        <div><span class="muted">rng_seed:</span> 42</div>
+        <div><span class="muted">gpu_cost_inr:</span> &#8377;0.0000</div>
+      </div>
+      <div class="mono" style="margin-top:12px;">
+        <div class="muted" style="margin-bottom:4px;">Adapter Weight SHA-256 Digests:</div>
+        <div>customer_support: 70474eb7003063b3f5f72591cc00c9f74dbd4678973d581d2d4da24fcd1993c7</div>
+        <div>gsm8k: 14967b0938c1220c641f667d2e2cac1a84debe3fd384d203e8fef351d41118b0</div>
+        <div>legal: b2797a210575617992730f3a157337ec71680b32ba758e2417ce6d73a6aa2e92</div>
+        <div>magicoder: 8a87c71ab037eabcf65dc7d79f4dd909ebf0d086dd0fd21ca27b959424a4a233</div>
+        <div>wikisql: 3cb132e71603716ea1c80084c0a84e7d236e0fe19cc60748a5ede9f0b9b1e03c</div>
+      </div>
+    </footer>
+  </div>
+
+  <script>
+    function loraspecFilter(sev, btn) {
+      document.querySelectorAll('.filter-btn').forEach(function (b) { b.classList.remove('active'); });
+      if (btn) { btn.classList.add('active'); }
+      document.querySelectorAll('#findings-table tbody tr').forEach(function (row) {
+        row.style.display = (sev === 'all' || row.getAttribute('data-severity') === sev) ? '' : 'none';
+      });
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,965 @@
+{
+  "generated_utc": "2026-12-03T12:35:28.149041+00:00",
+  "loraspec_version": "1.0.0",
+  "elapsed_seconds": 191.26,
+  "total_gpu_cost_inr": 0.0,
+  "total_adapters": 31,
+  "cohort_summary": {
+    "cohort_name": "Predibase LoRA Land (Mistral-7B-v0.1 6-Task Fleet)",
+    "base_model": "mistralai/Mistral-7B-v0.1",
+    "num_adapters": 5,
+    "adapter_ids": [
+      "magicoder",
+      "gsm8k",
+      "wikisql",
+      "legal",
+      "customer_support"
+    ],
+    "grade": "D",
+    "merge_risk_score": 33.69,
+    "max_chordal_similarity": 0.1008,
+    "max_collision_pair": "magicoder vs customer_support",
+    "max_collision_layer": "base_model.model.model.layers.31.self_attn.v_proj",
+    "spec_004_pairs": 0,
+    "knots_target_rank": 16,
+    "knots_energy_retained": 0.990579,
+    "knots_rmse": 0.000549,
+    "knots_sign_conflict_reduction_pct": -76.33,
+    "html_card_relpath": "cards/predibase_lora_land_cohort.html"
+  },
+  "adapters": [
+    {
+      "repo_id": "predibase/magicoder",
+      "ecosystem": "predibase_lora_land",
+      "pinned_sha": "58d0eedad92a223cd45e94534450066952c6de25",
+      "downloads": 126,
+      "likes": 12,
+      "weights_size_mb": 13.02,
+      "base_model": "mistralai/Mistral-7B-v0.1",
+      "rank": 8,
+      "lora_alpha": 16.0,
+      "use_rslora": false,
+      "use_dora": false,
+      "num_layers": 64,
+      "target_modules": [
+        "q_proj",
+        "v_proj"
+      ],
+      "weights_sha256": "8a87c71ab037eabc",
+      "mean_effective_rank": 1.41,
+      "mean_rank_utilization": 0.1764,
+      "min_rank_utilization": 0.1285,
+      "max_spectral_norm": 0.6843,
+      "grade": "D",
+      "merge_risk_score": 24.93,
+      "rules_triggered": [
+        "RULE-CONF-003",
+        "RULE-SPEC-002"
+      ],
+      "num_findings": 2
+    },
+    {
+      "repo_id": "predibase/gsm8k",
+      "ecosystem": "predibase_lora_land",
+      "pinned_sha": "d54e59aa31095b6670d0b2717e0082e76660a0c1",
+      "downloads": 458,
+      "likes": 4,
+      "weights_size_mb": 13.02,
+      "base_model": "mistralai/Mistral-7B-v0.1",
+      "rank": 8,
+      "lora_alpha": 16.0,
+      "use_rslora": false,
+      "use_dora": false,
+      "num_layers": 64,
+      "target_modules": [
+        "q_proj",
+        "v_proj"
+      ],
+      "weights_sha256": "14967b0938c1220c",
+      "mean_effective_rank": 1.98,
+      "mean_rank_utilization": 0.2471,
+      "min_rank_utilization": 0.1422,
+      "max_spectral_norm": 2.479,
+      "grade": "D",
+      "merge_risk_score": 7.5,
+      "rules_triggered": [
+        "RULE-CONF-003"
+      ],
+      "num_findings": 1
+    },
+    {
+      "repo_id": "predibase/wikisql",
+      "ecosystem": "predibase_lora_land",
+      "pinned_sha": "7b006817472931ae77f61a66876391a0cdbe4187",
+      "downloads": 74,
+      "likes": 5,
+      "weights_size_mb": 13.02,
+      "base_model": "mistralai/Mistral-7B-v0.1",
+      "rank": 8,
+      "lora_alpha": 16.0,
+      "use_rslora": false,
+      "use_dora": false,
+      "num_layers": 64,
+      "target_modules": [
+        "q_proj",
+        "v_proj"
+      ],
+      "weights_sha256": "3cb132e71603716e",
+      "mean_effective_rank": 1.86,
+      "mean_rank_utilization": 0.2328,
+      "min_rank_utilization": 0.1344,
+      "max_spectral_norm": 3.7418,
+      "grade": "D",
+      "merge_risk_score": 7.5,
+      "rules_triggered": [
+        "RULE-CONF-003"
+      ],
+      "num_findings": 1
+    },
+    {
+      "repo_id": "predibase/legal",
+      "ecosystem": "predibase_lora_land",
+      "pinned_sha": "081528546ec576cf732a7c6859ca00f8e4c7d6a2",
+      "downloads": 60,
+      "likes": 4,
+      "weights_size_mb": 13.02,
+      "base_model": "mistralai/Mistral-7B-v0.1",
+      "rank": 8,
+      "lora_alpha": 16.0,
+      "use_rslora": false,
+      "use_dora": false,
+      "num_layers": 64,
+      "target_modules": [
+        "q_proj",
+        "v_proj"
+      ],
+      "weights_sha256": "b2797a2105756179",
+      "mean_effective_rank": 1.61,
+      "mean_rank_utilization": 0.2016,
+      "min_rank_utilization": 0.1289,
+      "max_spectral_norm": 0.9396,
+      "grade": "D",
+      "merge_risk_score": 7.5,
+      "rules_triggered": [
+        "RULE-CONF-003"
+      ],
+      "num_findings": 1
+    },
+    {
+      "repo_id": "predibase/customer_support",
+      "ecosystem": "predibase_lora_land",
+      "pinned_sha": "9ced8fd8cfdf0738c88308a3b56463c751e171f2",
+      "downloads": 94,
+      "likes": 5,
+      "weights_size_mb": 13.02,
+      "base_model": "mistralai/Mistral-7B-v0.1",
+      "rank": 8,
+      "lora_alpha": 16.0,
+      "use_rslora": false,
+      "use_dora": false,
+      "num_layers": 64,
+      "target_modules": [
+        "q_proj",
+        "v_proj"
+      ],
+      "weights_sha256": "70474eb7003063b3",
+      "mean_effective_rank": 1.59,
+      "mean_rank_utilization": 0.1988,
+      "min_rank_utilization": 0.1345,
+      "max_spectral_norm": 0.6157,
+      "grade": "D",
+      "merge_risk_score": 24.81,
+      "rules_triggered": [
+        "RULE-CONF-003",
+        "RULE-SPEC-002"
+      ],
+      "num_findings": 2
+    },
+    {
+      "repo_id": "predibase/conllpp",
+      "ecosystem": "predibase_lora_land",
+      "pinned_sha": "b9d370f421cb61389e345763ec629e50a58c2676",
+      "downloads": 95,
+      "likes": 4,
+      "weights_size_mb": 13.02,
+      "base_model": "mistralai/Mistral-7B-v0.1",
+      "rank": 8,
+      "lora_alpha": 16.0,
+      "use_rslora": false,
+      "use_dora": false,
+      "num_layers": 64,
+      "target_modules": [
+        "q_proj",
+        "v_proj"
+      ],
+      "weights_sha256": "193f18ca3f30bd31",
+      "mean_effective_rank": 1.54,
+      "mean_rank_utilization": 0.1924,
+      "min_rank_utilization": 0.1262,
+      "max_spectral_norm": 1.8458,
+      "grade": "D",
+      "merge_risk_score": 24.98,
+      "rules_triggered": [
+        "RULE-CONF-003",
+        "RULE-SPEC-002"
+      ],
+      "num_findings": 2
+    },
+    {
+      "repo_id": "predibase/hellaswag",
+      "ecosystem": "predibase_lora_land",
+      "pinned_sha": "c284eacd1f99d15c542787b2efb09132a18e1cde",
+      "downloads": 94,
+      "likes": 3,
+      "weights_size_mb": 13.02,
+      "base_model": "mistralai/Mistral-7B-v0.1",
+      "rank": 8,
+      "lora_alpha": 16.0,
+      "use_rslora": false,
+      "use_dora": false,
+      "num_layers": 64,
+      "target_modules": [
+        "q_proj",
+        "v_proj"
+      ],
+      "weights_sha256": "2aed81c7b11c28c0",
+      "mean_effective_rank": 1.45,
+      "mean_rank_utilization": 0.181,
+      "min_rank_utilization": 0.1266,
+      "max_spectral_norm": 1.2048,
+      "grade": "D",
+      "merge_risk_score": 24.97,
+      "rules_triggered": [
+        "RULE-CONF-003",
+        "RULE-SPEC-002"
+      ],
+      "num_findings": 2
+    },
+    {
+      "repo_id": "predibase/agnews_explained",
+      "ecosystem": "predibase_lora_land",
+      "pinned_sha": "8efbbefadd6a24b8df7a2697a13a321054b4f8f1",
+      "downloads": 70,
+      "likes": 1,
+      "weights_size_mb": 13.02,
+      "base_model": "mistralai/Mistral-7B-v0.1",
+      "rank": 8,
+      "lora_alpha": 16.0,
+      "use_rslora": false,
+      "use_dora": false,
+      "num_layers": 64,
+      "target_modules": [
+        "q_proj",
+        "v_proj"
+      ],
+      "weights_sha256": "366bd1cda5cdc7cc",
+      "mean_effective_rank": 1.99,
+      "mean_rank_utilization": 0.2491,
+      "min_rank_utilization": 0.1567,
+      "max_spectral_norm": 2.0228,
+      "grade": "D",
+      "merge_risk_score": 7.5,
+      "rules_triggered": [
+        "RULE-CONF-003"
+      ],
+      "num_findings": 1
+    },
+    {
+      "repo_id": "predibase/cnn",
+      "ecosystem": "predibase_lora_land",
+      "pinned_sha": "dec34c493cc448bb8a8e322adf874198af3399b5",
+      "downloads": 62,
+      "likes": 1,
+      "weights_size_mb": 13.02,
+      "base_model": "mistralai/Mistral-7B-v0.1",
+      "rank": 8,
+      "lora_alpha": 16.0,
+      "use_rslora": false,
+      "use_dora": false,
+      "num_layers": 64,
+      "target_modules": [
+        "q_proj",
+        "v_proj"
+      ],
+      "weights_sha256": "394bb9d36fd9694c",
+      "mean_effective_rank": 1.59,
+      "mean_rank_utilization": 0.1991,
+      "min_rank_utilization": 0.1391,
+      "max_spectral_norm": 0.5374,
+      "grade": "D",
+      "merge_risk_score": 24.72,
+      "rules_triggered": [
+        "RULE-CONF-003",
+        "RULE-SPEC-002"
+      ],
+      "num_findings": 2
+    },
+    {
+      "repo_id": "predibase/dbpedia",
+      "ecosystem": "predibase_lora_land",
+      "pinned_sha": "150202d7bc480c707c10f63e18a27ea742525919",
+      "downloads": 88,
+      "likes": 8,
+      "weights_size_mb": 13.02,
+      "base_model": "mistralai/Mistral-7B-v0.1",
+      "rank": 8,
+      "lora_alpha": 16.0,
+      "use_rslora": false,
+      "use_dora": false,
+      "num_layers": 64,
+      "target_modules": [
+        "q_proj",
+        "v_proj"
+      ],
+      "weights_sha256": "5c86b62da17536b0",
+      "mean_effective_rank": 1.94,
+      "mean_rank_utilization": 0.2429,
+      "min_rank_utilization": 0.125,
+      "max_spectral_norm": 2077.8117,
+      "grade": "D",
+      "merge_risk_score": 15.0,
+      "rules_triggered": [
+        "RULE-CONF-003",
+        "RULE-SPEC-003"
+      ],
+      "num_findings": 2
+    },
+    {
+      "repo_id": "predibase/drop",
+      "ecosystem": "predibase_lora_land",
+      "pinned_sha": "233fe39f0e6f3d24d6490ca818f0ba548936e22a",
+      "downloads": 67,
+      "likes": 4,
+      "weights_size_mb": 13.02,
+      "base_model": "mistralai/Mistral-7B-v0.1",
+      "rank": 8,
+      "lora_alpha": 16.0,
+      "use_rslora": false,
+      "use_dora": false,
+      "num_layers": 64,
+      "target_modules": [
+        "q_proj",
+        "v_proj"
+      ],
+      "weights_sha256": "bce346b8d229d628",
+      "mean_effective_rank": 2.36,
+      "mean_rank_utilization": 0.295,
+      "min_rank_utilization": 0.1371,
+      "max_spectral_norm": 6.7506,
+      "grade": "D",
+      "merge_risk_score": 7.5,
+      "rules_triggered": [
+        "RULE-CONF-003"
+      ],
+      "num_findings": 1
+    },
+    {
+      "repo_id": "predibase/e2e_nlg",
+      "ecosystem": "predibase_lora_land",
+      "pinned_sha": "757ae7637d4b0eff1b4453d7e8464819f795d3c1",
+      "downloads": 56,
+      "likes": 2,
+      "weights_size_mb": 13.02,
+      "base_model": "mistralai/Mistral-7B-v0.1",
+      "rank": 8,
+      "lora_alpha": 16.0,
+      "use_rslora": false,
+      "use_dora": false,
+      "num_layers": 64,
+      "target_modules": [
+        "q_proj",
+        "v_proj"
+      ],
+      "weights_sha256": "8f358dbf03987b85",
+      "mean_effective_rank": 1.75,
+      "mean_rank_utilization": 0.2182,
+      "min_rank_utilization": 0.1355,
+      "max_spectral_norm": 1.3934,
+      "grade": "D",
+      "merge_risk_score": 7.5,
+      "rules_triggered": [
+        "RULE-CONF-003"
+      ],
+      "num_findings": 1
+    },
+    {
+      "repo_id": "predibase/glue_cola",
+      "ecosystem": "predibase_lora_land",
+      "pinned_sha": "2b38f0b606a3b39cb24fc2d7e999e1554d044293",
+      "downloads": 66,
+      "likes": 4,
+      "weights_size_mb": 13.02,
+      "base_model": "mistralai/Mistral-7B-v0.1",
+      "rank": 8,
+      "lora_alpha": 16.0,
+      "use_rslora": false,
+      "use_dora": false,
+      "num_layers": 64,
+      "target_modules": [
+        "q_proj",
+        "v_proj"
+      ],
+      "weights_sha256": "1495e5161c33939f",
+      "mean_effective_rank": 1.57,
+      "mean_rank_utilization": 0.1959,
+      "min_rank_utilization": 0.1315,
+      "max_spectral_norm": 1.7254,
+      "grade": "D",
+      "merge_risk_score": 24.87,
+      "rules_triggered": [
+        "RULE-CONF-003",
+        "RULE-SPEC-002"
+      ],
+      "num_findings": 2
+    },
+    {
+      "repo_id": "predibase/glue_mnli",
+      "ecosystem": "predibase_lora_land",
+      "pinned_sha": "6b11be569cec9bc2cfc3fea08b06d2beff147432",
+      "downloads": 62,
+      "likes": 2,
+      "weights_size_mb": 13.02,
+      "base_model": "mistralai/Mistral-7B-v0.1",
+      "rank": 8,
+      "lora_alpha": 16.0,
+      "use_rslora": false,
+      "use_dora": false,
+      "num_layers": 64,
+      "target_modules": [
+        "q_proj",
+        "v_proj"
+      ],
+      "weights_sha256": "c05c4fb5a826e095",
+      "mean_effective_rank": 1.48,
+      "mean_rank_utilization": 0.1847,
+      "min_rank_utilization": 0.1295,
+      "max_spectral_norm": 1.1404,
+      "grade": "D",
+      "merge_risk_score": 24.91,
+      "rules_triggered": [
+        "RULE-CONF-003",
+        "RULE-SPEC-002"
+      ],
+      "num_findings": 2
+    },
+    {
+      "repo_id": "predibase/glue_mrpc",
+      "ecosystem": "predibase_lora_land",
+      "pinned_sha": "96901d9de7cc363f75b210c1252941f4843f3d32",
+      "downloads": 53,
+      "likes": 3,
+      "weights_size_mb": 13.02,
+      "base_model": "mistralai/Mistral-7B-v0.1",
+      "rank": 8,
+      "lora_alpha": 16.0,
+      "use_rslora": false,
+      "use_dora": false,
+      "num_layers": 64,
+      "target_modules": [
+        "q_proj",
+        "v_proj"
+      ],
+      "weights_sha256": "c05c4fb5a826e095",
+      "mean_effective_rank": 1.48,
+      "mean_rank_utilization": 0.1847,
+      "min_rank_utilization": 0.1295,
+      "max_spectral_norm": 1.1404,
+      "grade": "D",
+      "merge_risk_score": 24.91,
+      "rules_triggered": [
+        "RULE-CONF-003",
+        "RULE-SPEC-002"
+      ],
+      "num_findings": 2
+    },
+    {
+      "repo_id": "predibase/glue_qnli",
+      "ecosystem": "predibase_lora_land",
+      "pinned_sha": "84adee8f71fb017162b2377b1609e943e8e5f87a",
+      "downloads": 60,
+      "likes": 4,
+      "weights_size_mb": 13.02,
+      "base_model": "mistralai/Mistral-7B-v0.1",
+      "rank": 8,
+      "lora_alpha": 16.0,
+      "use_rslora": false,
+      "use_dora": false,
+      "num_layers": 64,
+      "target_modules": [
+        "q_proj",
+        "v_proj"
+      ],
+      "weights_sha256": "0e1debe72ec402f7",
+      "mean_effective_rank": 1.39,
+      "mean_rank_utilization": 0.1734,
+      "min_rank_utilization": 0.1265,
+      "max_spectral_norm": 1.1391,
+      "grade": "D",
+      "merge_risk_score": 24.97,
+      "rules_triggered": [
+        "RULE-CONF-003",
+        "RULE-SPEC-002"
+      ],
+      "num_findings": 2
+    },
+    {
+      "repo_id": "predibase/glue_qqp",
+      "ecosystem": "predibase_lora_land",
+      "pinned_sha": "4b86489e836159fa10e961e12f84eff56834c8a6",
+      "downloads": 54,
+      "likes": 2,
+      "weights_size_mb": 13.02,
+      "base_model": "mistralai/Mistral-7B-v0.1",
+      "rank": 8,
+      "lora_alpha": 16.0,
+      "use_rslora": false,
+      "use_dora": false,
+      "num_layers": 64,
+      "target_modules": [
+        "q_proj",
+        "v_proj"
+      ],
+      "weights_sha256": "00e626e5861e5007",
+      "mean_effective_rank": 1.33,
+      "mean_rank_utilization": 0.1664,
+      "min_rank_utilization": 0.1258,
+      "max_spectral_norm": 0.6268,
+      "grade": "D",
+      "merge_risk_score": 24.98,
+      "rules_triggered": [
+        "RULE-CONF-003",
+        "RULE-SPEC-002"
+      ],
+      "num_findings": 2
+    },
+    {
+      "repo_id": "predibase/glue_sst2",
+      "ecosystem": "predibase_lora_land",
+      "pinned_sha": "19fb298486384199e1be21caeb0e87ddc2140726",
+      "downloads": 94,
+      "likes": 1,
+      "weights_size_mb": 13.02,
+      "base_model": "mistralai/Mistral-7B-v0.1",
+      "rank": 8,
+      "lora_alpha": 16.0,
+      "use_rslora": false,
+      "use_dora": false,
+      "num_layers": 64,
+      "target_modules": [
+        "q_proj",
+        "v_proj"
+      ],
+      "weights_sha256": "581df93c40909911",
+      "mean_effective_rank": 1.32,
+      "mean_rank_utilization": 0.1646,
+      "min_rank_utilization": 0.1261,
+      "max_spectral_norm": 0.6882,
+      "grade": "D",
+      "merge_risk_score": 24.98,
+      "rules_triggered": [
+        "RULE-CONF-003",
+        "RULE-SPEC-002"
+      ],
+      "num_findings": 2
+    },
+    {
+      "repo_id": "predibase/glue_stsb",
+      "ecosystem": "predibase_lora_land",
+      "pinned_sha": "44f8e617c942f4741031da0cb957612044d2b8a7",
+      "downloads": 52,
+      "likes": 4,
+      "weights_size_mb": 13.02,
+      "base_model": "mistralai/Mistral-7B-v0.1",
+      "rank": 8,
+      "lora_alpha": 16.0,
+      "use_rslora": false,
+      "use_dora": false,
+      "num_layers": 64,
+      "target_modules": [
+        "q_proj",
+        "v_proj"
+      ],
+      "weights_sha256": "b8349bf97048e88a",
+      "mean_effective_rank": 1.59,
+      "mean_rank_utilization": 0.1992,
+      "min_rank_utilization": 0.133,
+      "max_spectral_norm": 1.0287,
+      "grade": "D",
+      "merge_risk_score": 24.84,
+      "rules_triggered": [
+        "RULE-CONF-003",
+        "RULE-SPEC-002"
+      ],
+      "num_findings": 2
+    },
+    {
+      "repo_id": "predibase/jigsaw",
+      "ecosystem": "predibase_lora_land",
+      "pinned_sha": "acaf3705a783cfdf828aa755c01159b78d7e71f5",
+      "downloads": 54,
+      "likes": 3,
+      "weights_size_mb": 13.02,
+      "base_model": "mistralai/Mistral-7B-v0.1",
+      "rank": 8,
+      "lora_alpha": 16.0,
+      "use_rslora": false,
+      "use_dora": false,
+      "num_layers": 64,
+      "target_modules": [
+        "q_proj",
+        "v_proj"
+      ],
+      "weights_sha256": "c8bdab274cd5165e",
+      "mean_effective_rank": 1.29,
+      "mean_rank_utilization": 0.1612,
+      "min_rank_utilization": 0.1262,
+      "max_spectral_norm": 1.8772,
+      "grade": "D",
+      "merge_risk_score": 24.98,
+      "rules_triggered": [
+        "RULE-CONF-003",
+        "RULE-SPEC-002"
+      ],
+      "num_findings": 2
+    },
+    {
+      "repo_id": "predibase/tldr_content_gen",
+      "ecosystem": "predibase_lora_land",
+      "pinned_sha": "a469234cef33e1a8cf01cba9a951ba6d17338907",
+      "downloads": 50,
+      "likes": 9,
+      "weights_size_mb": 13.02,
+      "base_model": "mistralai/Mistral-7B-v0.1",
+      "rank": 8,
+      "lora_alpha": 16.0,
+      "use_rslora": false,
+      "use_dora": false,
+      "num_layers": 64,
+      "target_modules": [
+        "q_proj",
+        "v_proj"
+      ],
+      "weights_sha256": "70e074ce3cf29dd8",
+      "mean_effective_rank": 2.13,
+      "mean_rank_utilization": 0.2667,
+      "min_rank_utilization": 0.1457,
+      "max_spectral_norm": 1.7995,
+      "grade": "D",
+      "merge_risk_score": 7.5,
+      "rules_triggered": [
+        "RULE-CONF-003"
+      ],
+      "num_findings": 1
+    },
+    {
+      "repo_id": "predibase/viggo",
+      "ecosystem": "predibase_lora_land",
+      "pinned_sha": "3a45ff0a2bbd1fa0812400ea608bbbf6c08082e2",
+      "downloads": 57,
+      "likes": 1,
+      "weights_size_mb": 13.02,
+      "base_model": "mistralai/Mistral-7B-v0.1",
+      "rank": 8,
+      "lora_alpha": 16.0,
+      "use_rslora": false,
+      "use_dora": false,
+      "num_layers": 64,
+      "target_modules": [
+        "q_proj",
+        "v_proj"
+      ],
+      "weights_sha256": "1a905de9e19945f9",
+      "mean_effective_rank": 1.84,
+      "mean_rank_utilization": 0.23,
+      "min_rank_utilization": 0.14,
+      "max_spectral_norm": 1.6879,
+      "grade": "D",
+      "merge_risk_score": 7.5,
+      "rules_triggered": [
+        "RULE-CONF-003"
+      ],
+      "num_findings": 1
+    },
+    {
+      "repo_id": "predibase/covid",
+      "ecosystem": "predibase_lora_land",
+      "pinned_sha": "018d9afc9cf589d9f9208c361e9ca062cad5eae9",
+      "downloads": 49,
+      "likes": 2,
+      "weights_size_mb": 13.02,
+      "base_model": "mistralai/Mistral-7B-v0.1",
+      "rank": 8,
+      "lora_alpha": 16.0,
+      "use_rslora": false,
+      "use_dora": false,
+      "num_layers": 64,
+      "target_modules": [
+        "q_proj",
+        "v_proj"
+      ],
+      "weights_sha256": "2cf9bb4b66796cc6",
+      "mean_effective_rank": 1.66,
+      "mean_rank_utilization": 0.2072,
+      "min_rank_utilization": 0.1275,
+      "max_spectral_norm": 8.0952,
+      "grade": "D",
+      "merge_risk_score": 7.5,
+      "rules_triggered": [
+        "RULE-CONF-003"
+      ],
+      "num_findings": 1
+    },
+    {
+      "repo_id": "qylu4156/strongreject-15k-v1",
+      "ecosystem": "hf_community",
+      "pinned_sha": "4bd893d32390d2cace4f067dc2e3ef5294fd78a2",
+      "downloads": 183411,
+      "likes": 3,
+      "weights_size_mb": 37.44,
+      "base_model": "google/gemma-2b",
+      "rank": 8,
+      "lora_alpha": 8.0,
+      "use_rslora": false,
+      "use_dora": false,
+      "num_layers": 126,
+      "target_modules": [
+        "down_proj",
+        "gate_proj",
+        "k_proj",
+        "o_proj",
+        "q_proj",
+        "up_proj",
+        "v_proj"
+      ],
+      "weights_sha256": "c524d920e5553036",
+      "mean_effective_rank": 1.75,
+      "mean_rank_utilization": 0.2188,
+      "min_rank_utilization": 0.1259,
+      "max_spectral_norm": 22.4302,
+      "grade": "D",
+      "merge_risk_score": 7.5,
+      "rules_triggered": [
+        "RULE-SPEC-003"
+      ],
+      "num_findings": 1
+    },
+    {
+      "repo_id": "llamafactory/tiny-random-Llama-3-lora",
+      "ecosystem": "hf_community",
+      "pinned_sha": "513b1e6c2e19c73f92644a352b62dd28eb63c980",
+      "downloads": 57337,
+      "likes": 1,
+      "weights_size_mb": 0.03,
+      "base_model": "llamafactory/tiny-random-Llama-3",
+      "rank": 8,
+      "lora_alpha": 16.0,
+      "use_rslora": false,
+      "use_dora": false,
+      "num_layers": 14,
+      "target_modules": [
+        "down_proj",
+        "gate_proj",
+        "k_proj",
+        "o_proj",
+        "q_proj",
+        "up_proj",
+        "v_proj"
+      ],
+      "weights_sha256": "3d847e8176895188",
+      "mean_effective_rank": 2.92,
+      "mean_rank_utilization": 0.365,
+      "min_rank_utilization": 0.2583,
+      "max_spectral_norm": 0.1051,
+      "grade": "A",
+      "merge_risk_score": 0.0,
+      "rules_triggered": [],
+      "num_findings": 0
+    },
+    {
+      "repo_id": "peft-internal-testing/tiny_T5ForSeq2SeqLM-lora",
+      "ecosystem": "hf_community",
+      "pinned_sha": "d8ad960e2340edabb4d35630d3b4f58d89661ff6",
+      "downloads": 24371,
+      "likes": 0,
+      "weights_size_mb": 0.04,
+      "base_model": "peft-internal-testing/tiny-T5ForConditionalGeneration",
+      "rank": 8,
+      "lora_alpha": 8.0,
+      "use_rslora": false,
+      "use_dora": false,
+      "num_layers": 36,
+      "target_modules": [
+        "q",
+        "v"
+      ],
+      "weights_sha256": "c0c308597f979958",
+      "mean_effective_rank": 0.0,
+      "mean_rank_utilization": 0.0,
+      "min_rank_utilization": 0.0,
+      "max_spectral_norm": 0.0,
+      "grade": "F",
+      "merge_risk_score": 42.5,
+      "rules_triggered": [
+        "RULE-CONF-003",
+        "RULE-SPEC-001"
+      ],
+      "num_findings": 2
+    },
+    {
+      "repo_id": "peft-internal-testing/gpt2-lora-random",
+      "ecosystem": "hf_community",
+      "pinned_sha": "70e66605fa293b69e07d0c20a841c29f55734b1b",
+      "downloads": 22444,
+      "likes": 0,
+      "weights_size_mb": 1.13,
+      "base_model": "gpt2",
+      "rank": 8,
+      "lora_alpha": 8.0,
+      "use_rslora": false,
+      "use_dora": false,
+      "num_layers": 12,
+      "target_modules": [
+        "c_attn"
+      ],
+      "weights_sha256": "ed15eb3fdc60794e",
+      "mean_effective_rank": 6.72,
+      "mean_rank_utilization": 0.8402,
+      "min_rank_utilization": 0.806,
+      "max_spectral_norm": 6.3097,
+      "grade": "D",
+      "merge_risk_score": 7.5,
+      "rules_triggered": [
+        "RULE-CONF-003"
+      ],
+      "num_findings": 1
+    },
+    {
+      "repo_id": "peft-internal-testing/tiny-random-OPTForCausalLM-extended-vocab",
+      "ecosystem": "hf_community",
+      "pinned_sha": "66a878b5c0b629cb3e47a6e8b6c015c4423320ca",
+      "downloads": 20132,
+      "likes": 0,
+      "weights_size_mb": 0.01,
+      "base_model": "hf-internal-testing/tiny-random-OPTForCausalLM",
+      "rank": 8,
+      "lora_alpha": 16.0,
+      "use_rslora": false,
+      "use_dora": false,
+      "num_layers": 10,
+      "target_modules": [
+        "q_proj",
+        "v_proj"
+      ],
+      "weights_sha256": "9a11c5ab933fbc97",
+      "mean_effective_rank": 0.0,
+      "mean_rank_utilization": 0.0,
+      "min_rank_utilization": 0.0,
+      "max_spectral_norm": 0.0,
+      "grade": "F",
+      "merge_risk_score": 42.5,
+      "rules_triggered": [
+        "RULE-CONF-003",
+        "RULE-SPEC-001"
+      ],
+      "num_findings": 2
+    },
+    {
+      "repo_id": "McGill-NLP/LLM2Vec-Mistral-7B-Instruct-v2-mntp-unsup-simcse",
+      "ecosystem": "hf_community",
+      "pinned_sha": "2c055a5d77126c0d3dc6cd8ffa30e2908f4f45f8",
+      "downloads": 19246,
+      "likes": 7,
+      "weights_size_mb": 80.05,
+      "base_model": "mistralai/Mistral-7B-Instruct-v0.2",
+      "rank": 16,
+      "lora_alpha": 32.0,
+      "use_rslora": false,
+      "use_dora": false,
+      "num_layers": 224,
+      "target_modules": [
+        "down_proj",
+        "gate_proj",
+        "k_proj",
+        "o_proj",
+        "q_proj",
+        "up_proj",
+        "v_proj"
+      ],
+      "weights_sha256": "9564dea6b5dec006",
+      "mean_effective_rank": 3.14,
+      "mean_rank_utilization": 0.1961,
+      "min_rank_utilization": 0.0653,
+      "max_spectral_norm": 0.341,
+      "grade": "D",
+      "merge_risk_score": 18.69,
+      "rules_triggered": [
+        "RULE-SPEC-002"
+      ],
+      "num_findings": 1
+    },
+    {
+      "repo_id": "don0ox1/Qwen3-8B-Roleplay-CN-v7",
+      "ecosystem": "hf_community",
+      "pinned_sha": "a94fb648155dcb0a4c72d4c11a533d259e742e60",
+      "downloads": 17442,
+      "likes": 4,
+      "weights_size_mb": 37.03,
+      "base_model": "Qwen/Qwen3-8B",
+      "rank": 16,
+      "lora_alpha": 32.0,
+      "use_rslora": false,
+      "use_dora": false,
+      "num_layers": 112,
+      "target_modules": [
+        "down_proj",
+        "gate_proj",
+        "k_proj",
+        "o_proj",
+        "q_proj",
+        "up_proj",
+        "v_proj"
+      ],
+      "weights_sha256": "2d6aeb69e45f3269",
+      "mean_effective_rank": 1.51,
+      "mean_rank_utilization": 0.0946,
+      "min_rank_utilization": 0.0632,
+      "max_spectral_norm": 9.2308,
+      "grade": "D",
+      "merge_risk_score": 18.74,
+      "rules_triggered": [
+        "RULE-SPEC-002"
+      ],
+      "num_findings": 1
+    },
+    {
+      "repo_id": "ybelkada/opt-350m-lora",
+      "ecosystem": "hf_community",
+      "pinned_sha": "8b25389244e89ed9103a5b60a759073d0e7b2a47",
+      "downloads": 15470,
+      "likes": 1,
+      "weights_size_mb": 6.01,
+      "base_model": "facebook/opt-350m",
+      "rank": 16,
+      "lora_alpha": 32.0,
+      "use_rslora": false,
+      "use_dora": false,
+      "num_layers": 48,
+      "target_modules": [
+        "q_proj",
+        "v_proj"
+      ],
+      "weights_sha256": "41a559fdb8c213a8",
+      "mean_effective_rank": 0.0,
+      "mean_rank_utilization": 0.0,
+      "min_rank_utilization": 0.0,
+      "max_spectral_norm": 0.0,
+      "grade": "F",
+      "merge_risk_score": 42.5,
+      "rules_triggered": [
+        "RULE-CONF-003",
+        "RULE-SPEC-001"
+      ],
+      "num_findings": 2
+    }
+  ]
+}
